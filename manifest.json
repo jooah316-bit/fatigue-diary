@@ -1,0 +1,15 @@
+{
+  "name": "오늘의 피로 점수",
+  "short_name": "피로 일기",
+  "description": "하루 한 번, 몸 날씨와 기분을 기록하는 피로 일기",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#3F6B6B",
+  "lang": "ko",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}
