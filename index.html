@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>오늘의 피로 점수</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#3F6B6B">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="피로 일기">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=Noto+Serif+KR:wght@600&family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 조용하고 다정한 회복 일지, 판단하지 않는 말투
+   IDEA: 매일 한 줄씩 채우는 종이 피로 일지 (캐러셀과 같은 결)
+   PICTURE: 0~10 점수 눈금 자체가 첫 화면의 그림, 아래로 14일 막대
+   COLOUR and TYPE: 흰 바탕, 청록 주색, 테라코타 경고, Noto Sans KR + 명조 한 줄
+   LAYOUT: 한 칼럼 520px, 점수 → 요인 → 저장 → 추이 → 기록 → 백업 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141716);--card:light-dark(#f6f5f2,#1d2120);--ink:light-dark(#1e1e1e,#ecebe7);--sub:light-dark(#5f5c57,#a9a7a1);--line:light-dark(#e2ded7,#2e3331);--teal:light-dark(#3f6b6b,#8cc2bb);--teal-bg:light-dark(#e3eeeb,#22302e);--mid:light-dark(#b07a2c,#e0b46e);--mid-bg:light-dark(#f6ead6,#352b1c);--clay:light-dark(#9a5838,#e59a77);--clay-bg:light-dark(#f4e3da,#3a2720);--none:light-dark(#d9d4cc,#3b403e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 'Noto Sans KR',system-ui,sans-serif;overflow-x:clip}
+main{max-width:560px;margin:0 auto;padding:28px max(5vw,16px) 48px}
+h1{margin:0;font-size:clamp(30px,7vw,40px);line-height:1.15;font-weight:700;text-wrap:balance}
+h2{margin:0 0 12px;font-size:20px;font-weight:700}
+.serif{font-family:'Noto Serif KR',serif;font-weight:600;color:var(--teal)}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:6px;font-size:14px;color:var(--sub)}
+.mark{font-weight:300;letter-spacing:.06em;font-size:15px;color:var(--sub)}
+section{margin-top:28px}
+.datebar{display:flex;align-items:center;gap:8px;margin:18px 0 14px}
+.datebar input{flex:1;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}
+button{font:inherit;cursor:pointer;border-radius:10px;min-height:44px;color:var(--ink)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.ghost{background:none;border:1px solid var(--line);padding:8px 14px;font-size:15px}
+.scale{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:4px}
+.n{border:0;border-bottom:6px solid var(--c);background:var(--card);font-size:clamp(16px,4.6vw,22px);font-weight:700;padding:12px 0 8px;transition:transform .15s}
+.n[aria-pressed=true]{background:var(--c);color:#fff;transform:translateY(-4px)}
+.bands{display:grid;grid-template-columns:1fr 3fr 3fr 4fr;gap:4px;margin-top:6px;font-size:13px;color:var(--sub);text-align:center}
+.verdict{margin-top:16px;padding:16px 18px;border-radius:12px;background:var(--card);min-height:56px}
+.verdict b{font-size:18px}
+.verdict.has{display:grid;grid-template-columns:72px 1fr;gap:14px;align-items:center}
+.moods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mood{background:var(--card);border:2px solid transparent;border-radius:14px;padding:8px 2px 6px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--sub)}
+.mood[aria-pressed=true]{border-color:var(--teal);background:var(--teal-bg);color:var(--ink);font-weight:500}
+.mood{display:grid !important;grid-template-columns:38px 1fr;column-gap:8px;row-gap:4px;align-items:center !important;text-align:left;padding:12px !important;font-size:13px}
+.mood svg{width:38px;height:38px}
+.mood .md,.mood .mw{grid-column:1/-1}
+.mood .mt{font-size:15px;line-height:1.3;word-break:keep-all;font-weight:700;color:var(--ink)}.mood .mt small{color:var(--sub);font-weight:500;margin-right:2px}
+.mood .md{font-size:13px;color:var(--sub);line-height:1.45;word-break:keep-all}.mood .mw{font-size:12px;color:var(--teal);word-break:keep-all}
+@media(max-width:360px){.moods{grid-template-columns:1fr}}
+.calhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.calhead b{font-size:18px}
+.navb{width:44px;padding:0;background:none;border:1px solid var(--line);font-size:18px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal .wd{text-align:center;font-size:12px;color:var(--sub);padding-bottom:2px}
+.cal .wd:first-child{color:var(--clay)}
+.cell{position:relative;aspect-ratio:1/1.15;background:var(--card);border:2px solid transparent;border-radius:12px;padding:3px 2px 2px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-height:0;font-size:12px;color:var(--sub)}
+.cell svg.w{width:78%;height:auto;margin-top:1px}
+.cell .mf{position:absolute;right:1px;bottom:1px;width:38%;height:auto}
+.cell.today{border-color:var(--line)}
+.cell.sel{border-color:var(--teal)}
+.cell.blank{background:none;pointer-events:none}
+.cell.future{opacity:.4;pointer-events:none}
+.calsum{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:14px;color:var(--sub)}
+.calsum span{display:inline-flex;align-items:center;gap:4px}.calsum svg{width:22px;height:auto}
+.tags{display:flex;flex-wrap:wrap;gap:8px}
+.tag .x{font-style:normal;margin-left:6px;color:var(--sub);font-size:13px;padding:0 2px}
+.mytag{display:flex;gap:8px;margin-top:10px}.mytag input{flex:1;font:inherit;font-size:16px;padding:8px 12px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);min-height:44px}
+.tag{background:var(--bg);border:1px solid var(--line);padding:8px 14px;font-size:15px;border-radius:999px}
+.tag[data-s=up]{background:var(--clay-bg);border-color:var(--clay);color:var(--clay);font-weight:500}
+.tag[data-s=down]{background:var(--teal-bg);border-color:var(--teal);color:var(--teal);font-weight:500}
+.tag i{font-style:normal;font-weight:700;margin-left:2px}
+.key{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--sub);margin:-4px 0 10px}.key b{font-weight:700}
+textarea{width:100%;font:inherit;font-size:16px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical;min-height:72px}
+.save{width:100%;margin-top:14px;background:var(--teal);color:#fff;border:0;font-size:17px;font-weight:700;padding:14px}
+:root[data-theme=dark] .save{color:#141716}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .save,:root:not([data-theme=light]) .n[aria-pressed=true]{color:#141716}}
+:root[data-theme=dark] .n[aria-pressed=true]{color:#141716}
+.timebar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-4px 0 14px}
+.timebar label{font-size:15px;color:var(--sub)}
+.timebar input{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px;width:124px}
+.kind{background:var(--bg);border:1px solid var(--line);padding:6px 10px;font-size:14px;border-radius:999px;min-height:40px}
+.kind[aria-pressed=true]{background:var(--teal-bg);border-color:var(--teal);color:var(--teal);font-weight:500}
+.dayfig{height:210px}
+.daylog li{grid-template-columns:auto 1fr auto}
+.daylog .acts{display:flex;gap:2px}
+.daylog .mfc{width:20px;height:20px;vertical-align:-5px;margin-left:4px}
+.editing{outline:2px solid var(--teal);outline-offset:4px;border-radius:12px}
+.book{position:relative;height:480px;perspective:1800px;margin-top:6px}
+.leafbase,.leaf{position:absolute;inset:0}
+.leaf{transform-origin:left center;transform-style:preserve-3d;transition:transform .7s cubic-bezier(.35,.6,.25,1);z-index:3;pointer-events:none}
+.leaf.go{transform:rotateY(-178deg)}
+.leaf.back{transform:rotateY(-178deg)}.leaf.back.go{transform:rotateY(0)}
+.leaf .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.leaf .face.rear{transform:rotateY(180deg);background:#efe8d8;border-radius:12px 4px 4px 12px;box-shadow:inset -18px 0 30px rgba(0,0,0,.08)}
+.leaf .face.front::after{content:"";position:absolute;inset:0;border-radius:4px 12px 12px 4px;background:linear-gradient(90deg,rgba(0,0,0,0) 40%,rgba(0,0,0,.18));opacity:0;transition:opacity .7s}
+.leaf.go .face.front::after{opacity:1}
+.sheet{position:absolute;inset:0;border-radius:4px 12px 12px 4px;background:#fbf7ee;color:#2b2a28;box-shadow:0 1px 0 #e7dfcd,0 3px 0 #f3ecdd,0 4px 0 #e2d9c5,0 10px 24px rgba(0,0,0,.12);overflow:hidden}
+.sheet::before{content:"";position:absolute;left:0;top:0;bottom:0;width:30px;background:radial-gradient(circle at 15px 50%,#cfc6b3 0 4.5px,#fbf7ee 5px) 0 10px/30px 36px repeat-y;border-right:1px solid #eadfca;z-index:1}
+.pg{position:absolute;inset:0 0 46px 0;padding:22px 20px 16px 46px;overflow:auto;background:repeating-linear-gradient(#fbf7ee 0 31px,#e9e0cc 31px 32px);background-position:0 14px;background-attachment:local}
+.pg::after{content:"";position:absolute;left:40px;top:0;bottom:0;border-left:1.5px solid rgba(201,120,100,.35)}
+.hand{font-family:'Gaegu','Noto Sans KR',cursive}
+.tape{position:relative;display:inline-block;padding:5px 20px 3px 18px;margin-left:-6px;transform:rotate(var(--r,-2deg));
+clip-path:polygon(5px 0,calc(100% - 3px) 0,100% 14%,calc(100% - 5px) 28%,100% 43%,calc(100% - 4px) 58%,100% 73%,calc(100% - 6px) 88%,calc(100% - 2px) 100%,4px 100%,0 86%,5px 71%,1px 56%,6px 41%,0 27%,4px 13%);
+box-shadow:inset 0 0 0 100px rgba(255,255,255,.08)}
+.tape.tw{background:#fff;box-shadow:inset 0 3px 0 #5b8fd0,inset 0 -3px 0 #5b8fd0,0 1px 2px rgba(0,0,0,.08);padding:7px 16px 5px 15px;margin:12px 0 -4px}
+.cov .label .tape.tw{font-size:inherit;color:#2b2a28}.cov .label .tape.tw b{display:inline;font-size:16px;font-weight:700;margin:0;line-height:1.3;white-space:nowrap}
+.tape b{position:relative;color:#2b2a28;font-size:29px;line-height:1.15;letter-spacing:.01em}
+.tape.t0{background-color:rgba(247,193,199,.85);background-image:radial-gradient(rgba(255,255,255,.75) 1.8px,transparent 2.3px);background-size:11px 11px}
+.tape.t1{background:repeating-linear-gradient(-45deg,rgba(170,219,201,.9) 0 6px,rgba(207,237,225,.9) 6px 12px)}
+.tape.t2{background-color:rgba(255,226,140,.85);background-image:linear-gradient(90deg,rgba(255,255,255,.4) 50%,transparent 0),linear-gradient(rgba(255,255,255,.4) 50%,transparent 0);background-size:12px 12px}
+.tape.t3{background-color:rgba(208,199,240,.88);background-image:radial-gradient(rgba(255,255,255,.7) 1.4px,transparent 1.9px),radial-gradient(rgba(255,255,255,.45) 1.4px,transparent 1.9px);background-size:14px 14px;background-position:0 0,7px 7px}
+.tape.t4{background:repeating-linear-gradient(90deg,rgba(186,214,240,.9) 0 8px,rgba(214,231,247,.9) 8px 16px)}
+
+.pgh{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pgh b{font-size:28px;line-height:1.1}
+.pgh svg{width:52px;height:auto;flex:none}
+.pgs{margin:2px 0 8px;font-size:14px;color:#6b665e}
+.pgl{list-style:none;margin:0;padding:0}
+.pgl li{display:grid;grid-template-columns:48px 26px 1fr;gap:6px;align-items:start;padding:3px 0}
+.pgl .tm{font-size:13px;color:#7a746a;padding-top:7px;line-height:1.35}.pgl .tm i{font-style:normal;font-size:11px;white-space:nowrap}
+.pgl .sc{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;color:#fff;background:var(--c);margin-top:3px}
+.pgl .tx{font-size:21px;line-height:32px;overflow-wrap:anywhere}
+.pgl .tx svg{width:22px;height:22px;vertical-align:-5px;margin-right:4px}
+.pgl .tx small{font-family:'Noto Sans KR',sans-serif;font-size:12px;color:#8a8377;margin-right:4px}
+.pgf{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0}
+.pgf span{font-size:13px;padding:2px 10px;border-radius:999px;border:1px solid}
+.pgfoot{position:absolute;left:31px;right:0;bottom:0;height:46px;padding:0 16px 0 15px;background:#fbf7ee;border-top:1px dashed #e2d8c3;display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#8a8377;z-index:2}
+.pgfoot button{min-height:36px;background:none;border:0;color:#6b665e;font-size:13px;padding:0 6px;text-decoration:underline;text-underline-offset:3px}
+.sheet.cover{--cov:#c9a97e;--covd:#a88a61;--covink:#4a3d2c;background:var(--cov);background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.06) 0 2px,transparent 2px 5px),repeating-linear-gradient(-45deg,rgba(0,0,0,.035) 0 2px,transparent 2px 5px);box-shadow:0 2px 0 var(--covd),0 4px 0 #e7dfcd,0 6px 0 #d9cfba,0 12px 28px rgba(0,0,0,.18)}
+.sheet.cover::before{background:radial-gradient(circle at 15px 50%,var(--covd) 0 4.5px,transparent 5px) 0 10px/30px 36px repeat-y;border-right:1px solid var(--covd)}
+.cov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:30px 24px 30px 48px;color:var(--covink);text-align:center}
+.cov .label{background:#fbf7ee;color:#2b2a28;border-radius:10px;padding:22px 18px;max-width:100%;box-shadow:0 2px 8px rgba(0,0,0,.15);min-width:72%}
+.cov .label small{display:block;letter-spacing:.14em;font-size:12px;color:#6b665e;font-weight:300}
+.cov .label b{display:block;font-size:34px;word-break:keep-all;white-space:nowrap;line-height:1.2;margin:6px 0}
+.cov .label span{font-size:13px;color:#6b665e}
+.cov p{margin:0;font-size:14px;opacity:.85}
+.booknav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:16px}
+.booknav .navb:disabled{opacity:.3}
+.booknav span{font-size:14px;color:var(--sub)}
+.booknav .ends{display:flex;gap:8px;align-items:center}
+.booknav .ends button{min-height:36px;background:none;border:1px solid var(--line);border-radius:999px;padding:0 12px;font-size:13px;color:var(--sub)}
+.stks{position:absolute;inset:0;z-index:2;pointer-events:none}
+.stk{position:absolute;filter:drop-shadow(1.6px 0 0 #fff) drop-shadow(-1.6px 0 0 #fff) drop-shadow(0 1.6px 0 #fff) drop-shadow(0 -1.6px 0 #fff) drop-shadow(0 2px 2.5px rgba(0,0,0,.22))}
+.stk svg{display:block;width:100%;height:auto}
+.book.deco .stks{pointer-events:auto}
+.book.deco .stk{cursor:grab;touch-action:none}
+.book.deco .stk.on{outline:2px dashed rgba(63,107,107,.9);outline-offset:4px;border-radius:8px}
+.rh{position:absolute;right:-22px;top:-22px;width:30px;height:30px;border-radius:50%;background:#fff;border:2px solid #3f6b6b;color:#3f6b6b;display:grid;place-items:center;font-style:normal;font-size:17px;line-height:1;font-weight:700;touch-action:none;cursor:grab}
+.decobar{margin-top:12px}
+.tray{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;background:var(--card);border-radius:12px;padding:10px}
+.tray button{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px;min-height:52px}
+.tray button svg{width:100%;height:36px}
+.stkctl{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.stkctl button{min-height:40px;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:0 14px;font-size:14px}
+.stkctl button:disabled{opacity:.4}
+.msg{min-height:24px;margin-top:8px;font-size:14px;color:var(--teal)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat{background:var(--card);border-radius:12px;padding:12px 14px}
+.stat span{display:block;font-size:13px;color:var(--sub)}
+.stat b{font-size:clamp(22px,6vw,28px)}
+.alert{margin-top:12px;padding:14px 16px;border-radius:12px;background:var(--clay-bg);color:var(--clay);font-size:15px}
+.chart{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;align-items:end;height:160px;margin-top:14px;border-bottom:1px solid var(--line)}
+.bar{display:flex;flex-direction:column;justify-content:flex-end;height:100%;position:relative}
+.bar i{display:block;border-radius:4px 4px 0 0;background:var(--c);min-height:3px}
+.bar.empty i{background:none;border-bottom:2px dotted var(--none)}
+.bar em{font-style:normal;font-size:12px;text-align:center;color:var(--sub);margin-bottom:2px}
+.days{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;font-size:11px;color:var(--sub);text-align:center;margin-top:4px}
+.line4{position:absolute;left:0;right:0;border-top:1px dashed var(--clay);opacity:.6}
+.log{list-style:none;margin:0;padding:0}
+.log li{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:start;padding:12px 0;border-top:1px solid var(--line)}
+.dot{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;background:var(--c)}
+.log small{display:block;color:var(--sub);font-size:13px}
+.log .note{font-size:15px;overflow-wrap:anywhere}
+.del{background:none;border:0;color:var(--sub);font-size:14px;min-height:44px;padding:0 6px}
+.empty-state{color:var(--sub);padding:16px 0}
+details{margin-top:12px;background:var(--card);border-radius:12px;padding:12px 16px}
+summary{cursor:pointer;font-weight:500;min-height:28px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.review{background:var(--card);border-radius:12px;padding:14px 16px;font-size:15px}
+.review p{margin:0 0 8px}.review p:last-child{margin:0}
+.review .memo{border-top:1px solid var(--line);padding-top:8px;margin-top:8px;color:var(--sub);font-size:14px;overflow-wrap:anywhere}
+.sumbox{margin-top:12px;padding:14px 16px;border-radius:12px;border:1px solid var(--teal);white-space:pre-line;font-size:15px}
+.fig{position:relative;height:220px;margin-top:14px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:13px;color:var(--sub);margin:8px 0 0}.legend span{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:-8px}.legend i{font-style:normal}
+@media (prefers-reduced-motion:no-preference){#wave{stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:draw 1s ease-out forwards}}@keyframes draw{to{stroke-dashoffset:0}}
+.sbl{margin:12px 0 6px !important;font-size:15px}
+.sbar{display:flex;height:34px;border-radius:10px;overflow:hidden;background:var(--line)}
+.sbar span{display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;min-width:3px}
+.sleg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--sub);margin:6px 0 0 !important}.sleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.cloud{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:4px 14px;padding:14px 8px;background:var(--bg);border-radius:12px;line-height:1.2}
+.cloud small{font-size:.55em;margin-left:1px}
+.hints{list-style:none;margin:10px 0 0;padding:10px 12px;background:var(--card);border-radius:10px;font-size:13px;color:var(--sub);display:grid;gap:4px}.hints b{color:var(--ink);font-weight:700;margin-right:6px}
+.coach{margin:0 0 12px;padding:12px 14px;border-radius:12px;background:var(--teal-bg);color:var(--teal);font-size:15px;line-height:1.55}
+.coach ul{list-style:none;margin:10px 0 0;padding:10px 0 0;border-top:1px solid color-mix(in srgb,var(--teal) 25%,transparent);display:grid;gap:6px;font-size:13px;color:var(--ink)}.coach li b{color:var(--teal);margin-right:6px}
+.prog{position:relative;height:12px;border-radius:999px;background:var(--line);margin:8px 0 6px;overflow:visible}.prog i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:var(--teal)}.prog s{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--clay);border-radius:2px}
+footer{margin-top:36px;font-size:13px;color:var(--sub);line-height:1.7}
+footer a{color:var(--teal)}
+@media (prefers-reduced-motion:reduce){.n{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<div class="top"><span>피로 일기 · 나의 피로 체크리스트</span><span class="mark">JOIE IS WELL</span></div>
+<h1>오늘의 피로 점수</h1>
+<p class="serif" style="margin:8px 0 0;font-size:19px;word-break:keep-all;text-wrap:balance">하루 한 번, 내 피로를 살펴보는 기록</p>
+<p id="a2hs" style="margin:10px 0 0;font-size:13px;color:var(--sub)">인스타그램이나 카카오톡 안에서 열면 기록이 지워질 수 있어요. 사파리나 크롬에서 열고 <b>홈 화면에 추가</b>해 두면 앱처럼 쓸 수 있어요.</p>
+
+<div class="datebar">
+<label for="date" style="font-size:15px;color:var(--sub)">날짜</label>
+<input type="date" id="date">
+<button class="ghost" id="today" type="button">오늘</button>
+</div>
+<div class="timebar">
+<label for="at">시간</label><input type="time" id="at">
+<button type="button" class="kind" data-k="w" aria-pressed="false">☀︎ 일어나서</button>
+<button type="button" class="kind" data-k="b" aria-pressed="false">☾ 자기 전</button>
+</div>
+
+<div class="scale" id="scale" role="group" aria-label="피로 점수 0에서 10"></div>
+<div class="bands"><span>없음</span><span>가벼움</span><span>중간</span><span>심함</span></div>
+<div class="verdict" id="verdict" aria-live="polite">지금 느끼는 피로를 0~10 중에서 골라 주세요. 0은 피로 없음, 10은 상상할 수 있는 가장 심한 피로예요.</div>
+<p style="margin:8px 2px 0;font-size:13px;color:var(--sub)">하루에 여러 번 기록해도 좋아요. 아침, 낮, 자기 전처럼 생각날 때마다 남기면 시간과 함께 저장돼요.</p>
+
+<section>
+<h2>지금 기분</h2>
+<div class="moods" id="moods" role="group" aria-label="지금 기분"></div>
+<label for="feel" style="display:block;margin:14px 0 6px;font-size:15px;color:var(--sub)">감정 한 줄 (감정일기, 선택)</label>
+<textarea id="feel" maxlength="200" placeholder="답답했지만 친구 전화에 마음이 조금 풀렸다"></textarea>
+</section>
+
+<section>
+<h2>오늘 피로에 영향을 준 것</h2>
+<p style="font-size:13px;color:var(--sub);margin:-6px 0 10px">요인은 하루 단위로 모여요. 여러 번 기록해도 한 번만 골라 두면 돼요.</p>
+<p class="key"><span>한 번 누르면 <b style="color:var(--clay)">↑ 피로를 높인 것</b></span><span>두 번 누르면 <b style="color:var(--teal)">↓ 피로를 덜어 준 것</b></span><span>세 번 누르면 해제</span></p>
+<div class="tags" id="tags" role="group" aria-label="영향을 준 요인"></div>
+<div class="mytag"><input id="mytag" maxlength="12" placeholder="직접 적기 (예: 날씨, 카페인, 생리)" aria-label="요인 직접 적기"><button class="ghost" id="mytagadd" type="button" style="border-radius:999px">추가</button></div>
+<p id="mytagmsg" style="font-size:13px;color:var(--sub);margin:6px 0 0;min-height:0"></p>
+<ul class="hints">
+<li><b>통증·부작용</b> 소화 문제(변비, 설사), 열, 울렁거림, 입안 증상 등. 무엇이었는지는 몸 한 줄 메모에 적어 주세요.</li>
+<li><b>걱정거리</b> 검사 결과, 재발 걱정, 돈, 집안일 등</li>
+<li><b>움직임</b> 너무 많아도, 너무 적어도 피로해질 수 있어요.</li>
+</ul>
+<div class="alert" id="fever" hidden>항암치료 중 38도 이상 열이 나거나 오한이 있으면 기록보다 먼저 병원에 연락하거나 응급실로 가세요.</div>
+<label for="note" style="display:block;margin:14px 0 6px;font-size:15px;color:var(--sub)">몸 한 줄 메모 (선택)</label>
+<textarea id="note" maxlength="200" placeholder="오후에 20분 걷고 나서 조금 가벼워졌다"></textarea>
+<button class="save" id="save" type="button">기록 저장</button>
+<button class="ghost" id="cancel" type="button" hidden style="width:100%;margin-top:8px">수정 취소</button>
+<div class="msg" id="msg" aria-live="polite"></div>
+</section>
+
+<section id="daysec" hidden>
+<h2 id="dayh">오늘의 피로 물결</h2>
+<p id="daysum" style="margin:0 0 4px;font-size:15px"></p>
+<div class="fig dayfig" id="dayfig"><svg id="daychart" role="img" aria-label="하루 피로 곡선"></svg></div>
+<p id="daynote" style="font-size:13px;color:var(--sub);margin:6px 0 0"></p>
+<ul class="log daylog" id="daylog"></ul>
+</section>
+
+<section>
+<div class="calhead"><button type="button" class="navb" id="prevm" aria-label="이전 달">‹</button><b id="calt"></b><button type="button" class="navb" id="nextm" aria-label="다음 달">›</button></div>
+<div class="cal" id="cal" aria-label="한 달 몸 날씨 달력"></div>
+<div class="calsum" id="calsum"></div>
+</section>
+
+<section>
+<h2>최근 14일</h2>
+<div class="stats" id="stats"></div>
+<div id="alert"></div>
+<div class="fig" id="fig"><svg id="chart" role="img" aria-label="최근 14일 피로 점수 곡선"></svg></div>
+<p class="legend"><span style="--c:var(--teal)"></span>가벼움 1~3 <span style="--c:var(--mid)"></span>중간 4~6 <span style="--c:var(--clay)"></span>심함 7~10 <i>점선: 4점 · 세로 막대: 하루 중 가장 낮을 때~높을 때</i></p>
+</section>
+
+<section>
+<h2>이번 주 돌아보기</h2>
+<div class="review" id="review"></div>
+</section>
+
+<section>
+<h2>지금까지 쌓인 기록</h2>
+<div class="review" id="alltime"></div>
+
+</section>
+
+<section id="share" hidden>
+<h2 id="shareh">조이에게 4주 기록 보내기</h2>
+<p id="sharep" style="font-size:15px;color:var(--sub);margin:0 0 10px"></p>
+<div class="coach" id="coach">4주 동안의 기록과 변화를 나눠 주신 분 중 <b>총 10분</b>께 커피 쿠폰을 드려요.
+<ul>
+<li><b>대상</b> 최근 4주(28일) 중 20일 이상 기록하고, 4주 기록과 달라진 점을 보내 주신 분</li>
+<li><b>선정</b> 점수가 얼마나 좋아졌는지가 아니라, 꾸준히 기록하고 달라진 점을 진솔하게 나눠 주신 분을 골라요. 피로가 그대로이거나 힘들었던 이야기도 좋은 사례예요.</li>
+<li id="evdate" hidden><b>기간</b> <span></span></li>
+<li><b>선물</b> 선정되신 분께 인스타그램 DM으로 커피 쿠폰을 보내 드려요.</li>
+</ul></div>
+<div class="review" id="sendprev"></div>
+<div id="idbox"><label for="nick" style="display:block;margin:12px 0 6px;font-size:15px;color:var(--sub)">인스타그램 아이디 (필수)</label>
+<input id="nick" maxlength="31" placeholder="@joie.is.well" autocapitalize="off" spellcheck="false" inputmode="email" autocomplete="off" style="width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px">
+<p id="nickhelp" style="font-size:13px;color:var(--sub);margin:6px 0 0">커피 쿠폰은 이 아이디로 DM을 드려요. 정확히 적어 주세요.</p>
+<p id="nickmsg" style="font-size:13px;color:var(--clay);margin:4px 0 0;min-height:0"></p></div>
+<label style="display:flex;gap:10px;align-items:flex-start;margin-top:12px;font-size:15px"><input type="checkbox" id="agree" style="width:22px;height:22px;margin-top:2px;flex:none"><span><span id="agreet">최근 4주 건강 기록을 조이에게 보내는 데 동의해요.</span> 다음 화면(구글 폼)에서 내용을 확인한 뒤 '제출'을 눌러야 전송돼요.</span></label>
+<a class="save" id="send" href="#" target="_blank" rel="noopener" aria-disabled="true" style="display:block;text-align:center;text-decoration:none;opacity:.45;pointer-events:none">구글 폼 작성하기</a>
+<p style="font-size:14px;color:var(--sub);margin:10px 0 0">기록이 어렵거나 지금 도움이 필요하면 <a href="https://www.instagram.com/joie.is.well/" style="color:var(--teal)">@joie.is.well</a> DM으로 편하게 연락 주세요.</p>
+<p id="sendmsg" style="font-size:13px;color:var(--sub);margin:6px 0 0"></p>
+</section>
+
+<section>
+<h2>지난 기록</h2>
+<div class="book" id="book" aria-live="polite"><div class="leafbase" id="bookpage"></div></div>
+<div class="booknav"><button type="button" class="navb" id="bprev" aria-label="앞 장">‹</button><div class="ends"><button type="button" id="bfirst">표지</button><span id="bpos"></span><button type="button" id="blast">마지막 장</button></div><button type="button" class="navb" id="bnext" aria-label="다음 장">›</button></div>
+<div class="decobar" id="decobar">
+<button type="button" class="ghost" id="decobtn" style="width:100%">✿ 표지 스티커 꾸미기</button>
+<div id="decopanel" hidden>
+<p style="font-size:13px;color:var(--sub);margin:0 0 8px">스티커를 누르면 지금 펼친 장에 붙어요. 붙인 스티커는 손가락으로 끌어 옮겨요. 스티커를 누르면 모서리에 ↻ 손잡이가 생기는데, 이걸 돌리면 각도가, 바깥으로 당기거나 안으로 밀면 크기가 바뀌어요. 아래 버튼으로도 조절할 수 있어요.</p>
+<div class="tray" id="tray"></div>
+<div class="stkctl"><button type="button" data-a="small">작게</button><button type="button" data-a="big">크게</button><button type="button" data-a="left">↺ 왼쪽으로</button><button type="button" data-a="right">↻ 오른쪽으로</button><button type="button" data-a="del">빼기</button></div>
+<button type="button" class="save" id="decodone">다 꾸몄어요</button>
+</div></div>
+</section>
+
+<details>
+<summary>기록 백업 · 다른 기기로 옮기기</summary>
+<p style="font-size:14px;color:var(--sub);margin:8px 0 0">기록은 이 휴대폰 브라우저에만 저장돼요. 서버로 보내지지 않아 안전하지만, 브라우저 데이터를 지우거나 기기를 바꾸면 사라질 수 있어요. 카카오톡 '나와의 채팅'에 붙여넣어 두면 편해요. 코드에는 메모 내용이 들어 있으니 다른 사람에게 보내지 마세요. 가끔 백업 코드를 복사해 메모장에 보관해 두세요.</p>
+<label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:15px"><input type="checkbox" id="withmemo" checked style="width:20px;height:20px">메모도 함께 백업 (빼면 코드가 훨씬 짧아져요)</label>
+<div class="row"><button class="ghost" id="copy" type="button">백업 코드 복사</button></div>
+<label for="restore" style="display:block;margin:12px 0 6px;font-size:14px;color:var(--sub)">백업 코드 붙여넣기</label>
+<textarea id="restore" placeholder="복사해 둔 백업 코드를 여기에 붙여넣어 주세요"></textarea>
+<div class="row"><button class="ghost" id="load" type="button">기록 불러오기</button></div>
+<div class="msg" id="bmsg" aria-live="polite"></div>
+</details>
+
+<footer>
+점수 기준: NCCN 암 관련 피로 선별 기준(0~10 척도, 1~3 가벼움 · 4~6 중간 · 7~10 심함).<br>
+이 기록은 진단 도구가 아니에요. 4점 이상이 이어지거나 갑자기 심해지면 담당 의료진과 상의해 주세요.<br>
+<a href="https://www.instagram.com/joie.is.well/">@joie.is.well</a> · 소매틱 움직임 코치 조이
+</footer>
+</main>
+<script>
+{
+const KEY='joie-fatigue-v1';
+const TAGS=['잠','통증·부작용','기분','활동량','치료','식사','걱정거리','많이 움직임','너무 가만히','일·공부','관계'];
+const SHOWN=['잠','통증·부작용','많이 움직임','너무 가만히','식사','일·공부','관계','걱정거리','치료'];
+const RENAME={'통증':'통증·부작용','치료 일정':'치료','스트레스':'걱정거리'},DROP=['기분'];
+const cleanTag=t=>String(t).replace(/[|~^;!.,<>"'`]/g,' ').replace(/\s+/g,' ').trim().slice(0,12);
+const normT=a=>[...new Set((Array.isArray(a)?a:[]).map(t=>RENAME[t]||t).map(t=>TAGS.includes(t)?t:cleanTag(t)).filter(t=>t&&!DROP.includes(t)))];
+const okM=m=>{m=m==='tired'?'sad':m;return MOODS.some(x=>x.k===m)?m:undefined};
+const tmin=a=>{if(!a)return -1;const [h,m]=a.split(':').map(Number);return h*60+m};
+const sortL=L=>L.sort((a,b)=>tmin(a.at)-tmin(b.at));
+function cleanL(x){const l={s:x.s};if(typeof x.at==='string'&&/^\d\d:\d\d$/.test(x.at))l.at=x.at;const m=okM(x.m);if(m)l.m=m;if(x.k==='w'||x.k==='b')l.k=x.k;
+  const n=String(x.n||'').trim().slice(0,200),f=String(x.f||'').trim().slice(0,200);if(n)l.n=n;if(f)l.f=f;return l}
+function recompute(e){const L=e.L;if(!L||!L.length)return;e.s=Math.round(L.reduce((a,x)=>a+x.s,0)/L.length);
+  const mc={};let best=null,bn=0;L.forEach(x=>{if(x.m){mc[x.m]=(mc[x.m]||0)+1;if(mc[x.m]>=bn){bn=mc[x.m];best=x.m}}});
+  if(best)e.m=best;else delete e.m;delete e.n;delete e.f}
+function normAll(){for(const k in mem){const e=mem[k];
+  if(!Array.isArray(e.L)||!e.L.length)e.L=[{s:e.s,m:e.m,n:e.n,f:e.f}];
+  e.L=sortL(e.L.filter(x=>x&&Number.isInteger(x.s)&&x.s>=0&&x.s<=10).map(cleanL));
+  if(!e.L.length){delete mem[k];continue}
+  e.t=normT(e.t);if(e.h){e.h=normT(e.h).filter(t=>!e.t.includes(t));if(!e.h.length)delete e.h}recompute(e)}}
+const COL=v=>v===0?'var(--none)':v<=3?'var(--teal)':v<=6?'var(--mid)':'var(--clay)';
+const BAND=v=>v===0?'피로 없음':v<=3?'가벼운 피로':v<=6?'중간 피로':'심한 피로';
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let mem={};
+const load=()=>{try{const r=localStorage.getItem(KEY);if(r)mem=JSON.parse(r)||{}}catch(e){}normAll();store()};
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(mem));return true}catch(e){return false}};
+const $=id=>document.getElementById(id);
+let score=null,tags=new Set(),helps=new Set(),editIdx=null,kind=null,atTouched=false;
+const nowHM=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
+
+const WX=[{n:'맑음',r:[0,0]},{n:'구름 조금',r:[1,3]},{n:'흐림',r:[4,6]},{n:'비',r:[7,10]}];
+const wxi=v=>v===0?0:v<=3?1:v<=6?2:3;
+const SUN='<circle cx="30" cy="27" r="11" fill="#F2B544"/><g stroke="#F2B544" stroke-width="3" stroke-linecap="round"><path d="M30 8v5M30 41v5M11 27h5M44 27h5M16.6 13.6l3.5 3.5M39.9 36.9l3.5 3.5M16.6 40.4l3.5-3.5M39.9 17.1l3.5-3.5"/></g>';
+const CLOUD=(c,x=0,y=0)=>`<path transform="translate(${x} ${y})" d="M17 46h28a10 10 0 0 0 0-20 13 13 0 0 0-25-3 9.5 9.5 0 0 0-3 23z" fill="${c}"/>`;
+function wx(v,cls='w'){const i=wxi(v);let g;
+  if(i===0)g=SUN;
+  else if(i===1)g='<g transform="translate(-6 -6)">'+SUN+'</g>'+CLOUD('#FFFFFF',4,4)+CLOUD('none',4,4).replace('fill="none"','fill="none" stroke="#C9D3D1" stroke-width="2"');
+  else if(i===2)g=CLOUD('#B9C3C2',0,-2)+CLOUD('#9AA7A6',-6,4);
+  else g=CLOUD('#7C8A93',0,-6)+'<g stroke="#5B9BD5" stroke-width="3" stroke-linecap="round"><path d="M22 46l-3 7M32 46l-3 7M42 46l-3 7"/></g>';
+  return `<svg class="${cls}" viewBox="0 0 60 56" role="img" aria-label="${WX[i].n}">${g}</svg>`}
+const MALL=['calm','happy','meh','anx','sad','tired','fickle','edgy','numb'];
+const MOODS=[
+ {k:'calm',no:'01',n:'평온',sn:'평온',d:'편안하고 안정적이에요.',w:'차분함 · 여유 · 안정감',c:'#C9E4DA'},
+ {k:'happy',no:'02',n:'기쁨',sn:'기쁨',d:'무언가 해보고 싶고 마음에 활력이 있어요.',w:'설렘 · 기대감 · 활력',c:'#FFD98A'},
+ {k:'meh',no:'03',n:'그저 그럼',sn:'그저 그럼',d:'좋지도 나쁘지도 않은 무난한 하루예요.',w:'무난함 · 덤덤함 · 보통',c:'#E5E0D6'},
+ {k:'anx',no:'04',n:'불안',sn:'불안',d:'생각이 많고 마음이 조급해요.',w:'걱정 · 긴장 · 두려움',c:'#CFE1F2'},
+ {k:'sad',no:'05',n:'우울',sn:'우울',d:'마음이 가라앉고 기운이 나지 않아요.',w:'슬픔 · 무기력 · 허전함 · 쓸쓸함',c:'#CDD0EA'},
+ {k:'edgy',no:'06',n:'부글부글',sn:'부글부글',d:'작은 일에도 신경이 쓰이고 속이 끓어요.',w:'짜증 · 답답함 · 분노',c:'#F5C2B5'},
+ {k:'fickle',no:'07',n:'변덕',sn:'변덕',d:'웃다가도 금세 기분이 오락가락해요.',w:'감정 기복 · 들쭉날쭉 · 울컥',c:'#FFD98A'},
+ {k:'numb',no:'08',n:'모름',sn:'모름',d:'기분이 잘 느껴지지 않아요.',w:'멍함 · 무감각 · 얼어붙음',c:'#D9EEF6'}];
+const INK='#3A3A38';
+function face(k,cls=''){const m=MOODS.find(x=>x.k===k);if(!m)return'';
+  if(k==='fickle')return `<svg class="${cls}" viewBox="0 0 60 60" role="img" aria-label="${m.n}"><path d="M30 4A26 26 0 0 0 30 56Z" fill="#FFD98A"/><path d="M30 4A26 26 0 0 1 30 56Z" fill="#F4ADA0"/><path d="M30 4l-2.5 8 5 8-5 8 5 8-5 8 2.5 12" fill="none" stroke="#3A3A38" stroke-width="1.4" opacity=".45" stroke-linejoin="round"/><path d="M16 27q3.5-4 7 0" stroke="#3A3A38" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cx="39" cy="27" r="2.6" fill="#3A3A38"/><path d="M34 21l9-4" stroke="#3A3A38" stroke-width="2.4" stroke-linecap="round"/><path d="M17 36q5.5 7 11 0" stroke="#3A3A38" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M32 40q5-5 10 0" stroke="#3A3A38" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>`;
+  const st=(d,w=2.6)=>`<path d="${d}" stroke="${INK}" stroke-width="${w}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const dot=(x,y,r=2.6)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${INK}"/>`;
+  let g='';
+  if(k==='calm')g=st('M17 27q4 3 8 0M35 27q4 3 8 0')+st('M23 38q7 4 14 0')+'<circle cx="17" cy="35" r="3.5" fill="#F2A9A0" opacity=".45"/><circle cx="43" cy="35" r="3.5" fill="#F2A9A0" opacity=".45"/>';
+  else if(k==='sad')g=st('M16 22l8 2M44 22l-8 2',2)+st('M18 29q3.5 2.5 7 0M35 29q3.5 2.5 7 0')+st('M23 42q7-5 14 0')+'<path d="M41 33q2.5 4 0 6q-2.5-2 0-6z" fill="#7FA3D8"/>';
+  else if(k==='anx')g='<circle cx="21.5" cy="26" r="4.2" fill="#fff" stroke="'+INK+'" stroke-width="1.6"/><circle cx="38.5" cy="26" r="4.2" fill="#fff" stroke="'+INK+'" stroke-width="1.6"/>'+dot(21.5,26.5,1.8)+dot(38.5,26.5,1.8)+st('M20 39q2.5-3 5 0t5 0t5 0t5 0',2.4)+'<path d="M47 13q3 5 0 7q-3-2 0-7z" fill="#7FB3E0"/>';
+  else if(k==='edgy')g=st('M15 20l9 4M45 20l-9 4',2.6)+dot(21,28)+dot(39,28)+st('M22 40l4-3 4 3 4-3 4 3',2.4)+st('M20 9q-2.5-2.5 0-5q2.5-2.5 0-5M30 7q-2.5-2.5 0-5q2.5-2.5 0-5M40 9q-2.5-2.5 0-5q2.5-2.5 0-5',2.2).replace('stroke="'+INK+'"','stroke="#B0503A"');
+  else if(k==='numb')g='<path d="M4.9 23.5A26 26 0 0 1 55.1 23.5Q50.5 21 46 23.2Q41 20.5 36 22.8Q30 20 24 22.8Q19 20.5 14 23.2Q9.5 21 4.9 23.5Z" fill="#B5DBEC"/><path d="M14 22.6l1.8 6 1.8-6.4zM23.6 22.4l2 7.4 2-7.4zM36.4 22.4l1.8 5.8 1.8-5.8zM44.6 22.8l1.6 4.6 1.6-4.8z" fill="#9CCBE0"/>'+st('M18 34h7M35 34h7',2.4)+st('M25 43h10',2.4)+'<g stroke="#8CC0D8" stroke-width="1.4" stroke-linecap="round"><path d="M45 39v7M41.5 42.5h7M42.5 40l5 5M47.5 40l-5 5"/></g>';
+  else if(k==='meh')g=dot(21.5,27)+dot(38.5,27)+st('M22 39h16');
+  else if(k==='tired')g=st('M17 28h8M35 28h8')+st('M17 24q4-2 8 0M35 24q4-2 8 0',1.6)+st('M24 40h12')+'<text x="44" y="16" font-size="10" font-weight="700" fill="'+INK+'" opacity=".55" font-family="sans-serif">z</text><text x="49" y="10" font-size="7" font-weight="700" fill="'+INK+'" opacity=".45" font-family="sans-serif">z</text>';
+  else if(k==='happy')g=st('M17 27q4-5 8 0M35 27q4-5 8 0')+'<path d="M19 35q11 13 22 0z" fill="'+INK+'"/><path d="M24 41q6 4 12 0" fill="#F08A7A"/>'+'<path d="M50 9l1.5 3.5 3.5 1.5-3.5 1.5-1.5 3.5-1.5-3.5-3.5-1.5 3.5-1.5z" fill="#F2B544"/><path d="M9 14l1 2.4 2.4 1-2.4 1-1 2.4-1-2.4-2.4-1 2.4-1z" fill="#F2B544"/>';
+  return `<svg class="${cls}" viewBox="0 0 60 60" role="img" aria-label="${m.n}"><circle cx="30" cy="30" r="26" fill="${m.c}"/>${g}</svg>`}
+let mood=null;
+$('moods').innerHTML=MOODS.map(m=>`<button type="button" class="mood" data-m="${m.k}" aria-pressed="false">${face(m.k)}<span class="mt"><small>${m.no}</small> ${m.n}</span><span class="md">${m.d}</span><span class="mw">${m.w}</span></button>`).join('');
+$('moods').addEventListener('click',e=>{const b=e.target.closest('.mood');if(!b)return;mood=mood===b.dataset.m?null:b.dataset.m;paint()});
+let calY,calM;
+function drawCal(){
+  const t=new Date();t.setHours(0,0,0,0);
+  if(calY===undefined){calY=t.getFullYear();calM=t.getMonth()}
+  $('calt').textContent=`${calY}년 ${calM+1}월 몸 날씨`;
+  const first=new Date(calY,calM,1),dim=new Date(calY,calM+1,0).getDate(),sel=$('date').value;
+  let h='일월화수목금토'.split('').map(d=>`<span class="wd">${d}</span>`).join('');
+  for(let i=0;i<first.getDay();i++)h+='<span class="cell blank"></span>';
+  const cnt=[0,0,0,0];
+  for(let d=1;d<=dim;d++){const dt=new Date(calY,calM,d),k=ymd(dt),e=mem[k];if(e)cnt[wxi(e.s)]++;
+    const cls=['cell',k===ymd(t)?'today':'',k===sel?'sel':'',dt>t?'future':''].join(' ');
+    h+=`<button type="button" class="${cls}" data-k="${k}" aria-label="${calM+1}월 ${d}일${e?' '+e.s+'점 '+WX[wxi(e.s)].n:' 기록 없음'}"><span>${d}</span>${e?wx(e.s)+(e.m?face(e.m,'mf'):''):''}</button>`}
+  $('cal').innerHTML=h;
+  $('calsum').innerHTML=WX.map((w,i)=>`<span>${wx(w.r[0],'')}${w.n} ${cnt[i]}일</span>`).join('');
+  const nt=new Date(calY,calM+1,1);$('nextm').disabled=nt>t;$('nextm').style.opacity=nt>t?.35:1;
+}
+$('prevm').addEventListener('click',()=>{calM--;if(calM<0){calM=11;calY--}drawCal()});
+$('nextm').addEventListener('click',()=>{calM++;if(calM>11){calM=0;calY++}drawCal()});
+$('cal').addEventListener('click',e=>{const b=e.target.closest('.cell[data-k]');if(!b)return;$('date').value=b.dataset.k;pick(b.dataset.k);drawCal();window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})});
+$('scale').innerHTML=Array.from({length:11},(_,i)=>`<button type="button" class="n" data-v="${i}" style="--c:${COL(i)}" aria-pressed="false" aria-label="${i}점">${i}</button>`).join('');
+const MYKEY='joie-mytags';let mytags=[];try{mytags=(JSON.parse(localStorage.getItem(MYKEY)||'[]')||[]).map(cleanTag).filter(Boolean).slice(0,10)}catch(e){}
+const saveMy=()=>{try{localStorage.setItem(MYKEY,JSON.stringify(mytags))}catch(e){}};
+function drawTags(){const extra=[...tags,...helps].filter(t=>!SHOWN.includes(t)&&!mytags.includes(t));
+  $('tags').innerHTML=SHOWN.map(t=>`<button type="button" class="tag" data-t="${t}" data-s=""><span>${t}</span><i aria-hidden="true"></i></button>`).join('')
+   +[...mytags,...extra].map(t=>`<button type="button" class="tag" data-t="${esc(t)}" data-s="" data-my="1"><span>${esc(t)}</span><i aria-hidden="true"></i>${mytags.includes(t)?`<em class="x" data-rm="${esc(t)}" aria-label="${esc(t)} 목록에서 빼기">✕</em>`:''}</button>`).join('')}
+drawTags();
+
+function verdict(){
+  const v=$('verdict');
+  if(score===null){v.classList.remove('has');v.innerHTML='지금 느끼는 피로를 0~10 중에서 골라 주세요. 0은 피로 없음, 10은 상상할 수 있는 가장 심한 피로예요.';return}
+  const tips={0:'오늘 몸이 가벼운 날이에요. 이 리듬을 기억해 두세요.',1:'가볍게 움직이며 컨디션을 유지해 보세요.',4:'무리한 일정은 덜 힘든 시간대로 옮기고, 짧게 쉬어 가세요. 이런 날이 이어지면 의료진에게 이야기해 주세요.',7:'오늘은 몸을 아끼는 날이에요. 심한 피로가 이어지거나 갑자기 심해졌다면 담당 의료진에게 꼭 알려 주세요.'};
+  const t=score===0?tips[0]:score<=3?tips[1]:score<=6?tips[4]:tips[7];
+  v.classList.add('has');v.innerHTML=`${wx(score)}<div><b style="color:${COL(score)}">${score}점 · ${BAND(score)} · ${WX[wxi(score)].n}</b><br>${t}</div>`;
+}
+function paint(){
+  drawTags();
+  document.querySelectorAll('.n').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.v===score)));
+  $('fever').hidden=!(tags.has('통증·부작용')||helps.has('통증·부작용'));
+  document.querySelectorAll('.tag').forEach(b=>{const t=b.dataset.t,st=tags.has(t)?'up':helps.has(t)?'down':'';b.dataset.s=st;b.querySelector('i').textContent=st==='up'?'↑':st==='down'?'↓':'';b.setAttribute('aria-label',t+(st==='up'?', 피로를 높인 것':st==='down'?', 피로를 덜어 준 것':', 선택 안 함'))});
+  document.querySelectorAll('.mood').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===mood)));
+  document.querySelectorAll('.kind').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.k===kind)));
+  const e=mem[$('date').value];
+  $('save').textContent=editIdx!==null?'이 기록 수정':e&&e.L.length?'기록 추가':'기록 저장';
+  $('cancel').hidden=editIdx===null;
+  verdict();
+}
+function fresh(dateStr){score=null;mood=null;kind=null;editIdx=null;atTouched=false;$('note').value='';$('feel').value='';
+  $('at').value=dateStr===ymd(new Date())?nowHM():'';document.querySelector('main').classList.remove('editing')}
+function pick(dateStr){
+  const e=mem[dateStr];
+  tags=new Set(e?e.t:[]);helps=new Set(e&&e.h?e.h:[]);fresh(dateStr);
+  paint();drawDay();
+}
+function editLog(i){const e=mem[$('date').value];if(!e||!e.L[i])return;const l=e.L[i];
+  editIdx=i;score=l.s;mood=l.m||null;kind=l.k||null;$('at').value=l.at||'';atTouched=true;$('note').value=l.n||'';$('feel').value=l.f||'';
+  $('msg').textContent='';paint();window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}
+const KL={w:'☀︎ 일어나서',b:'☾ 자기 전'};
+function drawDay(){
+  const k=$('date').value,e=mem[k],sec=$('daysec');
+  if(!e){sec.hidden=true;return}
+  sec.hidden=false;const d=parse(k),isT=k===ymd(new Date());
+  $('dayh').textContent=isT?'오늘의 피로 물결':`${d.getMonth()+1}월 ${d.getDate()}일의 피로 물결`;
+  const L=e.L,timed=L.filter(x=>x.at);
+  if(L.length===1)$('daysum').innerHTML=`${L[0].at?L[0].at+'에 ':''}<b style="color:${COL(L[0].s)}">${L[0].s}점</b>으로 한 번 기록했어요.`;
+  else{const av=L.reduce((a,x)=>a+x.s,0)/L.length,hi=L.reduce((a,b)=>b.s>=a.s?b:a),lo=L.reduce((a,b)=>b.s<=a.s?b:a);
+    $('daysum').innerHTML=`${L.length}번 기록했어요. 하루 평균 <b>${av.toFixed(1)}점</b> · 가장 높을 때 <b style="color:${COL(hi.s)}">${hi.s}점</b>${hi.at?' ('+hi.at+')':''} · 가장 낮을 때 <b style="color:${COL(lo.s)}">${lo.s}점</b>${lo.at?' ('+lo.at+')':''}`}
+  $('dayfig').hidden=!timed.length;
+  const un=L.length-timed.length;
+  $('daynote').textContent=!timed.length?'시간을 함께 남기면 하루 동안의 피로 물결이 그려져요.':timed.length===1?'하루에 두 번 이상 시간과 함께 기록하면 물결이 이어져요.'+(un?` 시간 없이 남긴 기록 ${un}개는 그래프에서 빠져요.`:''):un?`시간 없이 남긴 기록 ${un}개는 그래프에서 빠져요.`:'';
+  $('daylog').innerHTML=L.map((l,i)=>`<li><span class="dot" style="--c:${COL(l.s)}">${l.s}</span><div><small>${l.at||'시간 없음'}${l.k?' · '+KL[l.k]:''} · ${BAND(l.s)}${l.m?face(l.m,'mfc'):''}</small>${l.n?`<div class="note">몸 · ${esc(l.n)}</div>`:''}${l.f?`<div class="note">마음 · ${esc(l.f)}</div>`:''}</div><div class="acts"><button type="button" class="del" data-edit="${i}" aria-label="${l.at||''} 기록 수정">수정</button><button type="button" class="del" data-ldel="${i}" aria-label="${l.at||''} 기록 삭제">삭제</button></div></li>`).join('');
+  drawDayChart();
+}
+function drawDayChart(){
+  const svg=$('daychart'),W=svg.clientWidth,H=svg.clientHeight;const e=mem[$('date').value];if(!W||!H||!e)return;
+  const P=e.L.filter(x=>x.at).map(x=>({...x,t:tmin(x.at)}));if(!P.length){svg.innerHTML='';return}
+  const anyMood=P.some(x=>x.m);
+  const Lm=28,Rm=16,T=30,B=anyMood?60:30,iw=W-Lm-Rm,ih=H-T-B;
+  let lo=Math.floor((Math.min(...P.map(x=>x.t))-30)/60)*60,hi=Math.ceil((Math.max(...P.map(x=>x.t))+30)/60)*60;
+  if(hi-lo<360){const c=(lo+hi)/2;lo=Math.floor((c-180)/60)*60;hi=lo+360}
+  if(lo<0){hi-=lo;lo=0}if(hi>1440){lo=Math.max(0,lo-(hi-1440));hi=1440}
+  const X=t=>Lm+(t-lo)/(hi-lo)*iw,Y=v=>T+ih-(v/10)*ih;
+  let g='';
+  [0,4,7,10].forEach(v=>{g+=`<line x1="${Lm}" x2="${W-Rm}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v===4?'var(--clay)':'var(--line)'}" stroke-width="1" ${v===4?'stroke-dasharray="4 4" opacity=".7"':''}/><text x="${Lm-8}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--sub)">${v}</text>`});
+  const step=hi-lo<=360?60:hi-lo<=720?120:180;
+  for(let t=Math.ceil(lo/step)*step;t<=hi;t+=step)g+=`<text x="${X(t)}" y="${H-8}" text-anchor="middle" font-size="11" fill="var(--sub)">${t/60%24}시</text>`;
+  const pts=P.map(x=>({...x,x:X(x.t),y:Y(x.s)}));
+  if(pts.length>=2){let p=`M${pts[0].x},${pts[0].y}`;
+    for(let i=0;i<pts.length-1;i++){const a=pts[i-1]||pts[i],b=pts[i],c=pts[i+1],f=pts[i+2]||c;const t=0.18;
+      p+=` C${b.x+(c.x-a.x)*t},${Math.min(Math.max(b.y+(c.y-a.y)*t,T),T+ih)} ${c.x-(f.x-b.x)*t},${Math.min(Math.max(c.y-(f.y-b.y)*t,T),T+ih)} ${c.x},${c.y}`}
+    g+=`<path d="${p} L${pts[pts.length-1].x},${T+ih} L${pts[0].x},${T+ih} Z" fill="var(--teal)" opacity=".08"/><path d="${p}" fill="none" stroke="var(--teal)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`}
+  if(anyMood){const fs=22;pts.forEach(q=>{if(q.m)g+=face(q.m).replace('<svg ',`<svg x="${q.x-fs/2}" y="${T+ih+8}" width="${fs}" height="${fs}" `)})}
+  pts.forEach(q=>{g+=`<circle cx="${q.x}" cy="${q.y}" r="6" fill="${COL(q.s)}" stroke="var(--bg)" stroke-width="2.5"><title>${q.at} ${q.s}점</title></circle><text x="${q.x}" y="${q.y-12}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">${q.s}</text>`;
+    if(q.k)g+=`<text x="${q.x}" y="${T-14}" text-anchor="middle" font-size="12" fill="var(--sub)">${q.k==='w'?'☀︎ 기상':'☾ 취침'}</text>`});
+  svg.innerHTML=g;
+}
+new ResizeObserver(()=>drawDayChart()).observe($('dayfig'));
+function render(){
+  const today=new Date();today.setHours(0,0,0,0);
+  const days=[];for(let i=13;i>=0;i--){const d=new Date(today);d.setDate(d.getDate()-i);days.push(d)}
+  chartDays=days;drawChart();drawCal();
+  const last7=days.slice(7).map(d=>mem[ymd(d)]).filter(Boolean);
+  const prev7=days.slice(0,7).map(d=>mem[ymd(d)]).filter(Boolean);
+  const avg=a=>a.length?a.reduce((s,e)=>s+e.s,0)/a.length:null;
+  const a7=avg(last7),p7=avg(prev7),hi=last7.filter(e=>e.s>=4).length;
+  const diff=a7!==null&&p7!==null?a7-p7:null;
+  $('stats').innerHTML=`<div class="stat"><span>7일 평균</span><b>${a7===null?'–':a7.toFixed(1)}</b></div>
+  <div class="stat"><span>지난주 대비</span><b>${diff===null?'–':(diff>0?'+':'')+diff.toFixed(1)}</b></div>
+  <div class="stat"><span>4점 이상</span><b>${hi}일</b></div>`;
+  $('alert').innerHTML=hi>=3?`<div class="alert">최근 7일 중 ${hi}일이 4점 이상이었어요. 이런 피로가 이어진다면 다음 진료 때 이 기록을 보여 주며 이야기해 보세요.</div>`:'';
+  review(days.slice(7));if(typeof shareUI==='function')shareUI();drawDay();
+  drawBook();
+}
+const SK='#3A3A38';
+const STK={
+ rainbow:{n:'무지개',v:'0 0 100 72',g:['#F4A6A6','#F8C98A','#F7E38F','#B9DFA8','#A9CBEB','#C9B6E4'].map((c,i)=>`<path d="M${8+i*6} 62A${42-i*6} ${42-i*6} 0 0 1 ${92-i*6} 62" fill="none" stroke="${c}" stroke-width="6.4"/>`).join('')+'<g fill="#fff" stroke="#d9dfe6" stroke-width="1.5"><path d="M2 66a8 8 0 0 1 9-10 9 9 0 0 1 16 1 7 7 0 0 1 3 13H6a5 5 0 0 1-4-4z"/><path d="M70 66a8 8 0 0 1 9-10 9 9 0 0 1 16 1 7 7 0 0 1 3 13H74a5 5 0 0 1-4-4z"/></g>'},
+ rabbit:{n:'토끼',v:'0 0 100 100',g:'<g stroke="#eadcdc" stroke-width="1.6"><ellipse cx="37" cy="27" rx="10" ry="24" fill="#fff" transform="rotate(-8 37 27)"/><ellipse cx="63" cy="27" rx="10" ry="24" fill="#fff" transform="rotate(8 63 27)"/></g><ellipse cx="37" cy="29" rx="4.6" ry="16" fill="#F6C1C9" transform="rotate(-8 37 29)"/><ellipse cx="63" cy="29" rx="4.6" ry="16" fill="#F6C1C9" transform="rotate(8 63 29)"/><ellipse cx="50" cy="64" rx="31" ry="27" fill="#fff" stroke="#eadcdc" stroke-width="1.6"/><circle cx="39" cy="61" r="3.4" fill="'+'#3A3A38'+'"/><circle cx="61" cy="61" r="3.4" fill="#3A3A38"/><ellipse cx="50" cy="68" rx="3.2" ry="2.4" fill="#F09AAA"/><path d="M50 70q-3.5 5-8 2M50 70q3.5 5 8 2" fill="none" stroke="#3A3A38" stroke-width="2" stroke-linecap="round"/><circle cx="32" cy="70" r="5" fill="#F6C1C9" opacity=".75"/><circle cx="68" cy="70" r="5" fill="#F6C1C9" opacity=".75"/>'},
+ bear:{n:'곰',v:'0 0 100 100',g:'<circle cx="26" cy="30" r="13" fill="#C08A5B"/><circle cx="74" cy="30" r="13" fill="#C08A5B"/><circle cx="26" cy="30" r="6.5" fill="#E6B990"/><circle cx="74" cy="30" r="6.5" fill="#E6B990"/><circle cx="50" cy="58" r="33" fill="#C08A5B"/><ellipse cx="50" cy="69" rx="15" ry="11" fill="#EFD3B6"/><circle cx="38" cy="54" r="3.6" fill="#3A3A38"/><circle cx="62" cy="54" r="3.6" fill="#3A3A38"/><ellipse cx="50" cy="64.5" rx="5.2" ry="3.8" fill="#3A3A38"/><path d="M50 68v4M50 72q-4 3.5-7 .5M50 72q4 3.5 7 .5" fill="none" stroke="#3A3A38" stroke-width="2" stroke-linecap="round"/><circle cx="29" cy="64" r="4.6" fill="#F2A28E" opacity=".6"/><circle cx="71" cy="64" r="4.6" fill="#F2A28E" opacity=".6"/>'},
+ heart:{n:'하트',v:'0 0 100 100',g:'<path d="M50 88C20 67 7 49 17 32 26 17 44 19 50 34 56 19 74 17 83 32 93 49 80 67 50 88Z" fill="#F59AAE"/><ellipse cx="30" cy="36" rx="6" ry="4" fill="#fff" opacity=".6" transform="rotate(-35 30 36)"/>'},
+ star:{n:'별',v:'0 0 100 100',g:'<path d="M50 6l12.6 27.3 29.8 3.4-22.2 20.2 6.2 29.4L50 71.3 23.6 86.3l6.2-29.4L7.6 36.7l29.8-3.4z" fill="#FFD66B" stroke="#F2BC3E" stroke-width="2" stroke-linejoin="round"/><circle cx="42" cy="48" r="2.8" fill="#3A3A38"/><circle cx="58" cy="48" r="2.8" fill="#3A3A38"/><path d="M45 55q5 5 10 0" fill="none" stroke="#3A3A38" stroke-width="2.2" stroke-linecap="round"/>'},
+ cloud:{n:'구름',v:'0 0 100 76',g:'<path d="M20 66a16 16 0 0 1 2-32 22 22 0 0 1 41-10 17 17 0 0 1 20 16 13 13 0 0 1-3 26z" fill="#fff" stroke="#cfd9e3" stroke-width="2"/><circle cx="41" cy="46" r="2.8" fill="#3A3A38"/><circle cx="59" cy="46" r="2.8" fill="#3A3A38"/><path d="M45 52q5 4 10 0" fill="none" stroke="#3A3A38" stroke-width="2.2" stroke-linecap="round"/><circle cx="35" cy="53" r="4" fill="#F6C1C9" opacity=".7"/><circle cx="65" cy="53" r="4" fill="#F6C1C9" opacity=".7"/>'},
+ flower:{n:'꽃',v:'0 0 100 100',g:[0,60,120,180,240,300].map(a=>`<ellipse cx="50" cy="24" rx="13" ry="20" fill="#fff" stroke="#F1D3DB" stroke-width="1.6" transform="rotate(${a} 50 50)"/>`).join('')+'<circle cx="50" cy="50" r="14" fill="#FFD66B"/><circle cx="45" cy="48" r="2" fill="#3A3A38"/><circle cx="55" cy="48" r="2" fill="#3A3A38"/><path d="M46.5 53q3.5 3 7 0" fill="none" stroke="#3A3A38" stroke-width="1.8" stroke-linecap="round"/>'},
+ clover:{n:'네잎클로버',v:'0 0 100 100',g:'<path d="M50 52q6 22 18 40" fill="none" stroke="#6FAE6A" stroke-width="4" stroke-linecap="round"/>'+[0,90,180,270].map(a=>`<path d="M50 50C38 46 30 36 34 27c3-7 12-7 16 0 4-7 13-7 16 0 4 9-4 19-16 23z" fill="#8CCB86" transform="rotate(${a+45} 50 50)"/>`).join('')+'<circle cx="50" cy="50" r="4" fill="#6FAE6A"/>'},
+ cat:{n:'고양이',v:'0 0 100 100',g:'<path d="M20 40L22 12 42 28zM80 40L78 12 58 28z" fill="#F3CDA0"/><path d="M24 34l1.5-14 10 9zM76 34l-1.5-14-10 9z" fill="#F6C1C9"/><ellipse cx="50" cy="58" rx="33" ry="29" fill="#F3CDA0"/><path d="M50 30q-4 7 0 12q4-5 0-12" fill="#E3A96E"/><path d="M34 58q4-4 8 0M58 58q4-4 8 0" fill="none" stroke="#3A3A38" stroke-width="2.4" stroke-linecap="round"/><path d="M47 64h6l-3 3z" fill="#E98A8A"/><path d="M50 67q-3 4-7 2M50 67q3 4 7 2" fill="none" stroke="#3A3A38" stroke-width="1.8" stroke-linecap="round"/><path d="M20 62l12 1M20 69l12-2M80 62l-12 1M80 69l-12-2" stroke="#B98C5E" stroke-width="1.5" stroke-linecap="round"/>'},
+ cup:{n:'차 한 잔',v:'0 0 100 100',g:'<path d="M38 26q-5-6 0-12M50 24q-5-6 0-12M62 26q-5-6 0-12" fill="none" stroke="#CFC3B4" stroke-width="2.6" stroke-linecap="round"/><path d="M74 50a10 10 0 0 1 0 20h-4" fill="none" stroke="#E7DCCB" stroke-width="6"/><path d="M22 38h56l-5 38a10 10 0 0 1-10 9H37a10 10 0 0 1-10-9z" fill="#fff" stroke="#E7DCCB" stroke-width="2"/><ellipse cx="50" cy="39" rx="27" ry="5" fill="#C9A27A"/><path d="M50 66c-8-5-10-9-7-12 2-2 5-1 7 2 2-3 5-4 7-2 3 3 1 7-7 12z" fill="#F59AAE"/><path d="M18 88h64" stroke="#E7DCCB" stroke-width="3" stroke-linecap="round"/>'},
+ sparkle:{n:'반짝',v:'0 0 100 100',g:'<path d="M42 12q4 24 26 28-22 4-26 28-4-24-26-28 22-4 26-28z" fill="#FFD66B"/><path d="M74 54q2 12 13 14-11 2-13 14-2-12-13-14 11-2 13-14z" fill="#A9CBEB"/><path d="M24 64q1.6 9 10 10.5-8.4 1.5-10 10.5-1.6-9-10-10.5 8.4-1.5 10-10.5z" fill="#F6C1C9"/>'},
+ ribbon:{n:'리본',v:'0 0 100 80',g:'<path d="M50 40L14 18q-8-4-8 6v32q0 10 8 6zM50 40l36-22q8-4 8 6v32q0 10-8 6z" fill="#F59AAE"/><path d="M44 44l-12 32 10-4 6 8 4-36zM56 44l12 32-10-4-6 8-4-36z" fill="#EF7F98"/><rect x="40" y="30" width="20" height="20" rx="7" fill="#EF7F98"/><path d="M18 30l14 8M18 46l14-6" stroke="#fff" stroke-width="2" opacity=".5" stroke-linecap="round"/>'}};
+const stkSvg=k=>{const t=STK[k];return t?`<svg viewBox="${t.v}" aria-hidden="true">${t.g}</svg>`:''};
+const SKEY='joie-stickers';let STKS={};
+try{const raw=JSON.parse(localStorage.getItem(SKEY)||'{}');const o=Array.isArray(raw)?{cover:raw}:(raw&&typeof raw==='object'?raw:{});for(const k in o){if((k==='cover'||/^\d{4}-\d{2}-\d{2}$/.test(k))&&Array.isArray(o[k])){const a=o[k].filter(x=>x&&STK[x.k]).slice(0,24);if(a.length)STKS[k]=a}}}catch(e){}
+const saveStk=()=>{for(const k in STKS)if(!STKS[k].length)delete STKS[k];try{localStorage.setItem(SKEY,JSON.stringify(STKS))}catch(e){}};
+let decoOn=false,stkSel=null;
+const pageKey=i=>i===0?'cover':bkeys()[i-1];
+const stkHTML=(key,live)=>`<div class="stks">${(STKS[key]||[]).map((x,i)=>`<div class="stk${live&&decoOn&&stkSel===i?' on':''}" data-i="${i}" style="left:${x.x}%;top:${x.y}%;width:${Math.round(64*x.s)}px;transform:translate(-50%,-50%) rotate(${x.r}deg)" role="img" aria-label="${STK[x.k].n} 스티커">${stkSvg(x.k)}${live&&decoOn&&stkSel===i?'<i class="rh" aria-label="돌리고 크기 바꾸기">↻</i>':''}</div>`).join('')}</div>`;
+let bookIdx=0,flipping=false;
+const bkeys=()=>Object.keys(mem).sort();
+function sheetHTML(i){const ks=bkeys();
+  if(i===0){const f=ks[0],l=ks[ks.length-1],fd=f&&parse(f),ld=l&&parse(l);
+    return `<div class="sheet cover"><div class="cov"><div class="label"><b class="hand">나의 피로 일기</b><span class="tape tw" style="--r:-1.8deg"><b class="hand">${ks.length?`${fd.getFullYear()}.${fd.getMonth()+1}.${fd.getDate()} ~ ${ld.getMonth()+1}.${ld.getDate()} · ${ks.length}일의 기록`:'아직 쓴 날이 없어요'}</b></span></div><p>${ks.length?'오른쪽 화살표를 누르면 첫 장이 펼쳐져요 →':'오늘 점수부터 남겨 보세요'}</p></div>${stkHTML('cover',i===bookIdx)}</div>`}
+  const k=ks[i-1],e=mem[k],d=parse(k),w='일월화수목금토'[d.getDay()],L=e.L;
+  const rows=L.map(l=>{const mn=l.m?(MOODS.find(x=>x.k===l.m)||{}).n:'';
+    const parts=[];if(l.n)parts.push(`<small>몸</small>${esc(l.n)}`);if(l.f)parts.push(`<small>마음</small>${esc(l.f)}`);
+    return `<li><span class="tm">${l.at||''}${l.k?`<br><i>${l.k==='w'?'☀︎ 기상':'☾ 취침'}</i>`:''}</span><span class="sc" style="--c:${COL(l.s)}">${l.s}</span><div class="tx hand">${l.m?face(l.m):''}${mn?`<span style="font-size:17px;color:#6b665e">${mn}</span>`:''}${parts.length?'<br>'+parts.join('<br>'):''}</div></li>`}).join('');
+  const chips=(e.t||[]).map(t=>`<span style="color:#9a5838;border-color:#d9b3a0;background:#f6e6dd">↑ ${esc(t)}</span>`).join('')+(e.h||[]).map(t=>`<span style="color:#3f6b6b;border-color:#a9c6c1;background:#e3eeeb">↓ ${esc(t)}</span>`).join('');
+  return `<div class="sheet"><div class="pg"><div class="pgh"><span class="tape t${d.getDate()%5}" style="--r:${d.getDate()%2?-2.2:1.6}deg"><b class="hand">${d.getMonth()+1}월 ${d.getDate()}일 (${w})</b></span>${wx(e.s)}</div>
+  <p class="pgs">${L.length>1?`${L.length}번 기록 · 하루 평균 `:''}${e.s}점 · ${BAND(e.s)} · ${WX[wxi(e.s)].n}</p><ul class="pgl">${rows}</ul>${chips?`<p class="pgf">${chips}</p>`:''}</div>
+  ${stkHTML(k,i===bookIdx)}<div class="pgfoot"><span>${i} / ${ks.length}</span><span><button type="button" data-goto="${k}">이 날 고치기</button><button type="button" class="del" data-k="${k}" aria-label="${k} 하루 기록 모두 삭제">지우기</button></span></div></div>`}
+function drawBook(){const n=bkeys().length;bookIdx=Math.max(0,Math.min(bookIdx,n));
+  $('bookpage').innerHTML=sheetHTML(bookIdx);
+  $('bprev').disabled=bookIdx===0;$('bnext').disabled=bookIdx>=n;
+  $('bfirst').hidden=bookIdx===0;$('blast').hidden=bookIdx>=n||!n;
+  $('bpos').textContent=bookIdx===0?'표지':`${bookIdx} / ${n}`;
+  $('decobtn').textContent=bookIdx===0?'✿ 표지 스티커 꾸미기':'✿ 이 장 스티커 꾸미기';$('book').classList.toggle('deco',decoOn);
+  document.querySelectorAll('.stkctl button').forEach(b=>b.disabled=stkSel===null)}
+function turn(to){const n=bkeys().length;if(decoOn||flipping||to<0||to>n||to===bookIdx)return;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){bookIdx=to;drawBook();return}
+  flipping=true;const fwd=to>bookIdx,leaf=document.createElement('div');
+  leaf.className='leaf'+(fwd?'':' back');
+  leaf.innerHTML=`<div class="face front">${sheetHTML(fwd?bookIdx:to)}</div><div class="face rear"></div>`;
+  if(fwd){bookIdx=to;drawBook()}
+  $('book').appendChild(leaf);leaf.getBoundingClientRect();
+  const done=()=>{if(!leaf.isConnected)return;if(!fwd){bookIdx=to;drawBook()}leaf.remove();flipping=false};
+  leaf.addEventListener('transitionend',done,{once:true});setTimeout(done,900);
+  requestAnimationFrame(()=>leaf.classList.add('go'))}
+$('tray').innerHTML=Object.keys(STK).map(k=>`<button type="button" data-k="${k}" aria-label="${STK[k].n} 붙이기">${stkSvg(k)}</button>`).join('');
+const setDeco=on=>{decoOn=on;stkSel=null;$('decopanel').hidden=!on;$('decobtn').hidden=on;['bprev','bnext','bfirst','blast'].forEach(id=>$(id).style.visibility=on?'hidden':'');drawBook();if(on)$('book').scrollIntoView({behavior:'smooth',block:'start'})};
+$('decobtn').addEventListener('click',()=>setDeco(true));
+$('decodone').addEventListener('click',()=>{saveStk();setDeco(false)});
+$('tray').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;
+  const key=pageKey(bookIdx),stks=STKS[key]||(STKS[key]=[]);if(stks.length>=24)return;
+  stks.push({k:b.dataset.k,x:Math.round(30+Math.random()*40),y:Math.round((bookIdx===0?18:60)+Math.random()*20),s:1,r:Math.round(Math.random()*24-12)});stkSel=stks.length-1;saveStk();drawBook()});
+document.querySelector('.stkctl').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||stkSel===null)return;const stks=STKS[pageKey(bookIdx)]||[],x=stks[stkSel];if(!x)return;
+  if(b.dataset.a==='small')x.s=Math.max(.5,+(x.s-.2).toFixed(2));if(b.dataset.a==='big')x.s=Math.min(2.4,+(x.s+.2).toFixed(2));if(b.dataset.a==='left')x.r=Math.round(x.r-10);if(b.dataset.a==='right')x.r=Math.round(x.r+10);
+  if(b.dataset.a==='del'){stks.splice(stkSel,1);stkSel=null}saveStk();drawBook()});
+{let drag=null;
+ $('book').addEventListener('pointerdown',e=>{if(!decoOn)return;const el=e.target.closest('.stk');if(!el){if(e.target.closest('.sheet')){stkSel=null;drawBook()}return}
+   if(!$('bookpage').contains(el))return;const i=+el.dataset.i;const x=(STKS[pageKey(bookIdx)]||[])[i];if(!x)return;
+   if(e.target.closest('.rh')){const c=el.getBoundingClientRect(),cx=c.left+c.width/2,cy=c.top+c.height/2;
+     drag={i,mode:'rot',cx,cy,a0:Math.atan2(e.clientY-cy,e.clientX-cx)*180/Math.PI-x.r,d0:Math.hypot(e.clientX-cx,e.clientY-cy)||1,s0:x.s};e.preventDefault();return}
+   if(stkSel!==i){stkSel=i;drawBook()}const r=$('book').getBoundingClientRect();drag={i,r,mode:'move'};e.preventDefault()});
+ window.addEventListener('pointermove',e=>{if(!drag)return;const x=(STKS[pageKey(bookIdx)]||[])[drag.i];if(!x)return;
+   if(drag.mode==='rot'){x.r=Math.atan2(e.clientY-drag.cy,e.clientX-drag.cx)*180/Math.PI-drag.a0;x.s=Math.max(.5,Math.min(2.4,drag.s0*Math.hypot(e.clientX-drag.cx,e.clientY-drag.cy)/drag.d0));
+     const el=$('bookpage').querySelector(`.stk[data-i="${drag.i}"]`);if(el){el.style.transform=`translate(-50%,-50%) rotate(${x.r}deg)`;el.style.width=Math.round(64*x.s)+'px'}return}x.x=Math.max(2,Math.min(98,(e.clientX-drag.r.left)/drag.r.width*100));x.y=Math.max(2,Math.min(98,(e.clientY-drag.r.top)/drag.r.height*100));
+   const el=$('bookpage').querySelector(`.stk[data-i="${drag.i}"]`);if(el){el.style.left=x.x+'%';el.style.top=x.y+'%'}drag.moved=true});
+ window.addEventListener('pointerup',()=>{if(drag){const x=(STKS[pageKey(bookIdx)]||[])[drag.i]||{};if(x.x!==undefined){x.x=Math.round(x.x*10)/10;x.y=Math.round(x.y*10)/10;x.r=Math.round(x.r||0);x.s=Math.round((x.s||1)*100)/100}saveStk();drag=null}})}
+$('bnext').addEventListener('click',()=>turn(bookIdx+1));
+$('bprev').addEventListener('click',()=>turn(bookIdx-1));
+$('bfirst').addEventListener('click',()=>turn(0));
+$('blast').addEventListener('click',()=>turn(bkeys().length));
+{let sx=null,sy=null;$('book').addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+ $('book').addEventListener('touchend',e=>{if(sx===null)return;const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;sx=null;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)turn(bookIdx+(dx<0?1:-1))},{passive:true})}
+let chartDays=[];
+function drawChart(){
+  const svg=$('chart'),W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+  const anyMood=chartDays.some(d=>mem[ymd(d)]&&mem[ymd(d)].m);
+  const L=28,R=12,T=24,B=anyMood?54:28,iw=W-L-R,ih=H-T-B,n=chartDays.length;
+  const X=i=>L+(n<2?iw/2:i*iw/(n-1)),Y=v=>T+ih-(v/10)*ih;
+  const pts=chartDays.map((d,i)=>{const e=mem[ymd(d)];return e?{x:X(i),y:Y(e.s),s:e.s,m:e.m,d}:null}).filter(Boolean);
+  let g='';
+  [0,4,7,10].forEach(v=>{g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v===4?'var(--clay)':'var(--line)'}" stroke-width="1" ${v===4?'stroke-dasharray="4 4" opacity=".7"':''}/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--sub)">${v}</text>`});
+  const small=W<420;
+  if(anyMood){const fs=Math.min(22,iw/n-2);pts.forEach(q=>{if(q.m)g+=face(q.m).replace('<svg ',`<svg x="${q.x-fs/2}" y="${T+ih+8}" width="${fs}" height="${fs}" `)})}
+  chartDays.forEach((d,i)=>{if(small&&i%2===0&&i!==n-1)return;g+=`<text x="${X(i)}" y="${H-8}" text-anchor="middle" font-size="11" fill="var(--sub)">${i===n-1?'오늘':d.getDate()}</text>`});
+  chartDays.forEach((d,i)=>{const e=mem[ymd(d)];if(!e||e.L.length<2)return;const ss=e.L.map(x=>x.s),a=Math.min(...ss),b=Math.max(...ss);if(a===b)return;
+    g+=`<line x1="${X(i)}" x2="${X(i)}" y1="${Y(a)}" y2="${Y(b)}" stroke="var(--none)" stroke-width="7" stroke-linecap="round" opacity=".9"><title>${d.getMonth()+1}/${d.getDate()} ${a}~${b}점</title></line>`});
+  if(pts.length>=2){
+    let p=`M${pts[0].x},${pts[0].y}`;
+    for(let i=0;i<pts.length-1;i++){const a=pts[i-1]||pts[i],b=pts[i],c=pts[i+1],e=pts[i+2]||c;
+      const t=0.18,c1x=b.x+(c.x-a.x)*t,c1y=b.y+(c.y-a.y)*t,c2x=c.x-(e.x-b.x)*t,c2y=c.y-(e.y-b.y)*t;
+      p+=` C${c1x},${Math.min(Math.max(c1y,T),T+ih)} ${c2x},${Math.min(Math.max(c2y,T),T+ih)} ${c.x},${c.y}`}
+    g+=`<path d="${p} L${pts[pts.length-1].x},${T+ih} L${pts[0].x},${T+ih} Z" fill="var(--teal)" opacity=".08"/>`;
+    g+=`<path id="wave" d="${p}" fill="none" stroke="var(--teal)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }
+  pts.forEach(q=>{g+=`<circle cx="${q.x}" cy="${q.y}" r="6" fill="${COL(q.s)}" stroke="var(--bg)" stroke-width="2.5"><title>${q.d.getMonth()+1}/${q.d.getDate()} ${q.s}점</title></circle>`;if(!small||pts.length<=7)g+=`<text x="${q.x}" y="${q.y-12}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">${q.s}</text>`});
+  if(!pts.length)g+=`<text x="${L+iw/2}" y="${T+ih/2}" text-anchor="middle" font-size="14" fill="var(--sub)">기록을 남기면 여기에 피로의 물결이 그려져요</text>`;
+  svg.innerHTML=g;
+  const w=svg.querySelector('#wave');if(w){const len=w.getTotalLength();w.style.setProperty('--len',len)}
+}
+const ro=new ResizeObserver(()=>drawChart());ro.observe($('fig'));
+// 파일럿 사용 피드백 폼 (정식 배포 때 4주 기록 폼: 1FAIpQLSfjmt-BpEivO-LYY_C_YGjt5U5ro3BSe2lKESTuZ2FyDrwpcQ, nick:'106518913')
+const FORM={url:'https://docs.google.com/forms/d/e/1FAIpQLSdSehIhPvB9ZOqETf2CbuvKC5kcWQrqN_zRQzdzaTxfc8qI_w/viewform',entries:{code:'481285255'}};
+const ASK_ID=false; // 인스타그램 아이디 받기 (파일럿은 지인 대상이라 끔)
+// 파일럿: 최근 14일 중 10일 · 정식 배포 때: WIN=28, GOAL=20, EVENT_ON=true
+const WIN=14,GOAL=10,WK=WIN/7;
+const EVENT_ON=false; // 커피 쿠폰 안내 보이기 (파일럿 동안 숨김)
+const EVENT_OPEN=true;
+const EVENT_PERIOD='';
+function sendData(){
+  const today=new Date();today.setHours(0,0,0,0);
+  const ds=[];for(let i=WIN-1;i>=0;i--){const d=new Date(today);d.setDate(d.getDate()-i);ds.push(d)}
+  const w=week(ds);if(!w.length)return null;
+  const cu={},cd={};w.forEach(x=>{(x.e.t||[]).forEach(t=>cu[t]=(cu[t]||0)+1);(x.e.h||[]).forEach(t=>cd[t]=(cd[t]||0)+1)});
+  const top=(o,a)=>Object.entries(o).sort((x,y)=>y[1]-x[1]).slice(0,3).map(([t,n])=>a+t+' '+n+'일');
+  const keys=ds.map(ymd).filter(k=>mem[k]);
+  return {start:ds[0],end:ds[WIN-1],days:w.length,avg:(w.reduce((s,x)=>s+x.e.s,0)/w.length).toFixed(1),
+    high:w.filter(x=>x.e.s>=4).length,max:Math.max(...w.map(x=>x.e.s)),
+    tags:[...top(cu,'↑'),...top(cd,'↓')].join(', ')||'없음',
+    code:'P'+b64u(new TextEncoder().encode(packRaw(false,keys)))};
+}
+function shareUI(){
+  if(!FORM.url)return;
+  $('share').hidden=false;
+  $('shareh').textContent=ASK_ID?`조이에게 ${WK}주 기록 보내기`:'사용 피드백 보내기';
+  $('sharep').textContent=ASK_ID?`${WK}주 동안 기록한 뒤, 기록과 함께 달라진 점을 나눠 주세요. 점수·기록 시간·요인·기분이 코드로 전달되고, 몸·감정 메모는 보내지 않아요.`:`${WK}주 동안 써 보신 뒤 사용 피드백을 남겨 주세요. 몸·감정 메모는 보내지 않아요.`;
+  $('idbox').hidden=!ASK_ID;
+  $('agreet').textContent=`최근 ${WK}주 건강 기록을 조이에게 보내는 데 동의해요.`;
+  $('coach').hidden=!EVENT_ON;
+  if(!EVENT_ON)$('nickhelp').textContent='기록을 확인한 뒤 이 아이디로 DM을 드려요. 정확히 적어 주세요.';
+  if(EVENT_PERIOD){$('evdate').hidden=false;$('evdate').querySelector('span').textContent=EVENT_PERIOD}
+  if(EVENT_ON&&!EVENT_OPEN)$('coach').innerHTML='커피 쿠폰 이벤트는 마감됐어요. 참여해 주셔서 고마워요. 4주 기록과 달라진 점은 지금도 보내 주실 수 있어요.';
+  const d=sendData();
+  if(!d){$('sendprev').innerHTML=`<p>최근 ${WK}주 동안의 기록이 있어야 보낼 수 있어요.</p>`;$('agree').disabled=true;setSend(false);return}
+  $('agree').disabled=d.days<GOAL;if(d.days<GOAL)$('agree').checked=false;
+  const md=x=>`${x.getMonth()+1}/${x.getDate()}`,pct=Math.min(100,d.days/WIN*100),ok=d.days>=GOAL;
+  $('sendprev').innerHTML=`<p><b>최근 ${WK}주 (${md(d.start)} ~ ${md(d.end)})</b></p>
+  <div class="prog" role="img" aria-label="${WIN}일 중 ${d.days}일 기록"><i style="width:${pct}%"></i><s style="left:${GOAL/WIN*100}%"></s></div>
+  <p style="font-size:14px">${d.days}일 기록 · ${ok?(EVENT_ON&&EVENT_OPEN?'<b style="color:var(--teal)">보낼 수 있어요 · 커피 쿠폰 이벤트 대상이에요</b>':'<b style="color:var(--teal)">보낼 수 있어요</b>'):`<b style="color:var(--clay)">${GOAL-d.days}일 더 기록하면 보낼 수 있어요</b> (${WIN}일 중 ${GOAL}일 이상)`}</p>
+  <p>평균 ${d.avg}점 · 가장 높은 점수 ${d.max}점 · 4점 이상인 날 ${d.high}일</p><p>자주 고른 요인: ${esc(d.tags)}</p>
+  <p style="font-size:13px;color:var(--sub)">최근 ${WK}주의 점수·기록 시간·요인·기분이 코드로 전달돼요. ${ASK_ID?'달라진 점과 치료 단계는':'치료 단계와 사용 피드백은'} 다음 화면(구글 폼)에서 적어 주세요.</p>`;
+  setSend($('agree').checked);
+}
+const igId=()=>$('nick').value.trim().replace(/^@+/,'');
+const igOk=v=>/^[A-Za-z0-9._]{1,30}$/.test(v);
+function setSend(on){
+  const a=$('send');{const sd=sendData();if(!sd||sd.days<GOAL)on=false}const nk0=ASK_ID?igId():'-',nk=!ASK_ID||igOk(nk0)?nk0:'';
+  $('nickmsg').textContent=on&&!nk0?'인스타그램 아이디를 적어 주세요.':on&&!nk?'아이디는 영문, 숫자, 마침표(.), 밑줄(_)만 쓸 수 있어요.':'';
+  if(!on||!nk){a.setAttribute('aria-disabled','true');a.style.opacity='.45';a.style.pointerEvents='none';a.href='#';return}
+  const d=sendData();if(!d)return;
+  if(ASK_ID)d.nick='@'+nk;
+  const q=new URLSearchParams({usp:'pp_url'});
+  for(const k in FORM.entries){if(FORM.entries[k]&&d[k])q.set('entry.'+FORM.entries[k],d[k])}
+  a.href=FORM.url+(FORM.url.includes('?')?'&':'?')+q.toString();
+  a.setAttribute('aria-disabled','false');a.style.opacity='1';a.style.pointerEvents='auto';
+}
+$('agree').addEventListener('change',()=>setSend($('agree').checked));
+$('nick').addEventListener('input',()=>{try{localStorage.setItem('joie-nick',$('nick').value.trim())}catch(e){}if($('agree').checked)setSend(true)});
+try{const nk=localStorage.getItem('joie-nick');if(nk)$('nick').value=nk}catch(e){}
+$('send').addEventListener('click',()=>{$('sendmsg').textContent='구글 폼이 새 창에서 열렸어요. 내용을 확인하고 제출을 눌러 주세요.'});
+function week(ds){return ds.map(d=>({k:ymd(d),d,e:mem[ymd(d)]})).filter(x=>x.e)}
+const UPC=['#9A5838','#B9704C','#CF8F6E','#E0AE93','#EBC9B6','#F3DDD0'],DNC=['#3F6B6B','#567F7C','#709893','#93B3AE','#B6CCC8','#D3E2DF'];
+function counts(list){const cu={},cd={};list.forEach(x=>{(x.e.t||[]).forEach(t=>cu[t]=(cu[t]||0)+1);(x.e.h||[]).forEach(t=>cd[t]=(cd[t]||0)+1)});return{cu,cd}}
+function stack(o,pal,label,col){const ent=Object.entries(o).sort((a,b)=>b[1]-a[1]);if(!ent.length)return'';const tot=ent.reduce((a,e)=>a+e[1],0);
+  const seg=ent.map(([t,n],i)=>{const pct=n/tot*100,bg=pal[Math.min(i,pal.length-1)],fg=i<3?'#fff':'#2b2a28';return `<span title="${esc(t)} ${n}번" style="width:${pct}%;background:${bg};color:${fg}">${pct>=Math.max(14,(t.length+2)*5.2)?esc(t)+' '+n:''}</span>`}).join('');
+  const leg=ent.map(([t,n],i)=>`<span><i style="background:${pal[Math.min(i,pal.length-1)]}"></i>${esc(t)} ${n}</span>`).join('');
+  return `<p class="sbl"><b style="color:${col}">${label}</b></p><div class="sbar" role="img" aria-label="${label}: ${ent.map(([t,n])=>esc(t)+' '+n+'번').join(', ')}">${seg}</div><p class="sleg">${leg}</p>`}
+function combo(list,scope){const GOOD=['calm','happy'],HARD=['anx','sad','edgy'];const wm=list.filter(x=>x.e.m);
+  if(!wm.length)return '<p style="font-size:14px;color:var(--sub)">기분 스티커를 함께 고르면 피로와 기분을 나란히 볼 수 있어요.</p>';
+  const c={tg:0,th:0,lg:0,lh:0,meh:0};
+  wm.forEach(x=>{const t=x.e.s>=4,m=x.e.m;if(GOOD.includes(m))c[t?'tg':'lg']++;else if(HARD.includes(m))c[t?'th':'lh']++;else c.meh++});
+  const cell=(lab,n,col)=>`<div style="background:var(--bg);border-radius:10px;padding:8px 10px"><span style="font-size:13px;color:var(--sub)">${lab}</span><br><b style="font-size:20px;color:${col}">${n}일</b></div>`;
+  const tip=c.th>=2&&scope==='w'?`이번 주 몸과 마음이 함께 지친 날이 ${c.th}일이었어요. 이런 날이 이어지면 혼자 견디지 말고 의료진이나 상담 전문가와 이야기해 보세요.`
+    :c.tg?'피곤해도 기분이 좋았던 날, 무엇이 도움이 됐는지 메모해 두면 힘든 날 꺼내 쓸 수 있어요.'
+    :c.lh?'몸은 괜찮은데 마음이 힘든 날도 소중한 기록이에요. 그날 고른 요인과 메모를 살펴보세요.':'';
+  return '<p style="margin-top:14px"><b>피로와 기분 함께 보기</b></p><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:8px">'
+    +cell('피곤하지만 기분 좋은 날',c.tg,'var(--teal)')+cell('피곤하고 기분도 힘든 날',c.th,'var(--clay)')
+    +cell('가볍고 기분도 좋은 날',c.lg,'var(--teal)')+cell('가볍지만 기분이 힘든 날',c.lh,'var(--mid)')+'</div>'
+    +`<p style="font-size:13px;color:var(--sub)">${c.meh?`'그저 그럼'·'변덕'·'모름'인 날 ${c.meh}일은 따로 셌어요. `:''}피곤함은 4점 이상 기준이에요.</p>`+(tip?`<p>${tip}</p>`:'')}
+function review(ds){
+  const w=week(ds),box=$('review');
+  if(!w.length){box.innerHTML='<p>최근 7일 기록이 쌓이면 여기에서 한 주를 돌아볼 수 있어요.</p>';}
+  else{
+  const lines=[];
+  const best=w.reduce((a,b)=>b.e.s<a.e.s?b:a),worst=w.reduce((a,b)=>b.e.s>a.e.s?b:a);
+  const md=x=>`${x.d.getMonth()+1}/${x.d.getDate()}`;
+  lines.push(`<p>${w.length}일 기록했어요. 가장 가벼웠던 날은 <b>${md(best)} (${best.e.s}점)</b>, 가장 힘들었던 날은 <b>${md(worst)} (${worst.e.s}점)</b>이에요.</p>`);
+  const {cu,cd}=counts(w);
+  lines.push(stack(cu,UPC,'↑ 피로를 높인 것','var(--clay)')+stack(cd,DNC,'↓ 피로를 덜어 준 것','var(--teal)'));
+  if(!Object.keys(cu).length&&!Object.keys(cd).length)lines.push('<p style="font-size:14px;color:var(--sub)">요인을 고르면 이번 주에 무엇이 피로에 영향을 줬는지 막대로 보여 드려요.</p>');
+  const memos=w.flatMap(x=>x.e.L.filter(l=>l.n||l.f).map(l=>({x,l}))).slice(-3).reverse();
+  if(memos.length)lines.push('<div class="memo">'+memos.map(({x,l})=>`${md(x)}${l.at?' '+l.at:''}`+(l.n?` · 몸: ${esc(l.n)}`:'')+(l.f?` · 마음: ${esc(l.f)}`:'')).join('<br>')+'</div>');
+  box.innerHTML=lines.join('');}
+  alltime();
+}
+function alltime(){
+  const box=$('alltime'),keys=Object.keys(mem).sort();
+  if(!keys.length){box.innerHTML='<p>기록이 쌓일수록 여기에 나만의 피로 지도가 그려져요.</p>';return}
+  const all=keys.map(k=>({k,d:parse(k),e:mem[k]}));
+  const avg=all.reduce((a,x)=>a+x.e.s,0)/all.length;
+  const wc=[0,0,0,0];all.forEach(x=>wc[wxi(x.e.s)]++);
+  const first=all[0].d;
+  const lines=[`<p>${first.getFullYear()}년 ${first.getMonth()+1}월 ${first.getDate()}일부터 <b>${all.length}일</b> 기록했어요. 평균 피로 점수는 <b>${avg.toFixed(1)}점</b>이에요. ${(()=>{const r=Math.round(avg);return r===0?'피로가 거의 없는 편이에요.':r<=3?'피로가 <b style="color:var(--teal)">가벼운 편</b>이에요.':r<=6?'피로가 <b style="color:var(--mid)">중간 정도</b>예요. 이 수준이 이어지면 다음 진료 때 이야기해 보세요.':'피로가 <b style="color:var(--clay)">심한 편</b>이에요. 담당 의료진에게 꼭 알려 주세요.'})()}</p>`,
+    `<p class="calsum" style="margin:6px 0 0">${WX.map((x,i)=>`<span>${wx(x.r[0],'')}${x.n} ${wc[i]}일</span>`).join('')}</p>`];
+  const {cu,cd}=counts(all);
+  const words=[...Object.entries(cu).map(([t,n])=>({t,n,up:1})),...Object.entries(cd).map(([t,n])=>({t,n,up:0}))].sort((a,b)=>b.n-a.n);
+  if(words.length){
+    const mx=words[0].n,mn=words[words.length-1].n;
+    const arr=[];words.forEach((x,i)=>i%2?arr.unshift(x):arr.push(x));
+    const cloud=arr.map(x=>{const r=x.n/mx;const fs=Math.round(13+r*27),fw=r>.75?800:r>.45?700:500;
+      return `<span title="${esc(x.t)} ${x.up?'↑':'↓'} ${x.n}번" style="font-size:${fs}px;font-weight:${fw};color:${x.up?'var(--clay)':'var(--teal)'};opacity:${(.5+r*.5).toFixed(2)}">${esc(x.t)}<small>${x.up?'↑':'↓'}</small></span>`}).join('');
+    lines.push(`<p style="margin-top:14px"><b>자주 고른 요인</b></p><div class="cloud" role="img" aria-label="${words.map(x=>esc(x.t)+(x.up?' 높인 것 ':' 덜어 준 것 ')+x.n+'번').join(', ')}">${cloud}</div><p class="sleg"><span style="color:var(--clay)">↑ 피로를 높인 것</span><span style="color:var(--teal)">↓ 피로를 덜어 준 것</span><span>글씨가 클수록 자주 고른 요인</span></p>`);
+  }
+  const MC={calm:'#3F7F6E',happy:'#A8731A',meh:'#6B6863',anx:'#3D6E9E',sad:'#5A5F9E',edgy:'#B0503A',fickle:'#B0503A',numb:'#4F7E95'};
+  const mc={};all.forEach(x=>{if(x.e.m)mc[x.e.m]=(mc[x.e.m]||0)+1});
+  const mw=Object.entries(mc).sort((a,b)=>b[1]-a[1]);
+  if(mw.length){
+    const mx=mw[0][1],mn=mw[mw.length-1][1];const arr=[];mw.forEach((x,i)=>i%2?arr.unshift(x):arr.push(x));
+    const cloud=arr.map(([k,n])=>{const m=MOODS.find(x=>x.k===k);if(!m)return'';const r=n/mx;const fs=Math.round(13+r*25),fw=r>.75?800:r>.45?700:500;
+      return `<span title="${m.n} ${n}일" style="display:inline-flex;align-items:center;gap:4px;font-size:${fs}px;font-weight:${fw};color:${MC[k]};opacity:${(.55+r*.45).toFixed(2)}">${face(k).replace('<svg ',`<svg width="${Math.round(fs*1.15)}" height="${Math.round(fs*1.15)}" aria-hidden="true" `)}${m.sn}<small style="font-weight:500">${n}</small></span>`}).join('');
+    lines.push(`<p style="margin-top:14px"><b>자주 고른 기분</b></p><div class="cloud" role="img" aria-label="${mw.map(([k,n])=>(MOODS.find(x=>x.k===k)||{n:k}).n+' '+n+'일').join(', ')}">${cloud}</div><p class="sleg"><span>글씨가 클수록 자주 고른 기분 · 숫자는 고른 날 수</span></p>`);
+  }
+  lines.push(combo(all,'a'));
+  box.innerHTML=lines.join('');
+}
+$('scale').addEventListener('click',e=>{const b=e.target.closest('.n');if(!b)return;score=+b.dataset.v;paint()});
+$('tags').addEventListener('click',e=>{const x=e.target.closest('.x');if(x){const t=x.dataset.rm;mytags=mytags.filter(y=>y!==t);saveMy();paint();$('mytagmsg').textContent=`'${t}' 요인을 목록에서 뺐어요. 지난 기록은 그대로 남아요.`;return}const b=e.target.closest('.tag');if(!b)return;const t=b.dataset.t;if(tags.has(t)){tags.delete(t);helps.add(t)}else if(helps.has(t)){helps.delete(t)}else tags.add(t);paint()});
+function addMy(){const t=cleanTag($('mytag').value);if(!t){$('mytagmsg').textContent='요인 이름을 적어 주세요.';return}
+  if(SHOWN.includes(t)||mytags.includes(t)){$('mytagmsg').textContent=`'${t}' 요인은 이미 목록에 있어요.`;$('mytag').value='';return}
+  if(mytags.length>=10){$('mytagmsg').textContent='직접 적은 요인은 10개까지 둘 수 있어요. ✕로 안 쓰는 요인을 빼 주세요.';return}
+  mytags.push(t);saveMy();tags.add(t);helps.delete(t);$('mytag').value='';paint();$('mytagmsg').textContent=`'${t}' 요인을 추가했어요. 다음부터 목록에 계속 보여요. 한 번 더 누르면 ↓로 바뀌어요.`}
+$('mytagadd').addEventListener('click',addMy);
+$('mytag').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addMy()}});
+$('date').addEventListener('change',()=>{if($('date').value){pick($('date').value);const d=parse($('date').value);calY=d.getFullYear();calM=d.getMonth();drawCal()}});
+$('today').addEventListener('click',()=>{$('date').value=ymd(new Date());pick($('date').value);calY=undefined;drawCal()});
+document.querySelectorAll('.kind').forEach(b=>b.addEventListener('click',()=>{kind=kind===b.dataset.k?null:b.dataset.k;paint()}));
+$('at').addEventListener('input',()=>{atTouched=true});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&editIdx===null&&!atTouched&&$('date').value===ymd(new Date()))$('at').value=nowHM()});
+$('cancel').addEventListener('click',()=>{fresh($('date').value);paint();$('msg').textContent=''});
+$('save').addEventListener('click',()=>{
+  const k=$('date').value||ymd(new Date());let e=mem[k];
+  const setF=x=>{x.t=[...tags];if(helps.size)x.h=[...helps];else delete x.h};
+  if(score===null){
+    if(e&&editIdx===null&&!mood&&!$('note').value.trim()&&!$('feel').value.trim()){setF(e);const ok=store();$('msg').style.color=ok?'var(--teal)':'var(--clay)';$('msg').textContent=ok?'오늘 피로에 영향을 준 것을 저장했어요.':'이 브라우저에서는 저장이 막혀 있어요.';render();return}
+    $('msg').textContent='먼저 0~10 중 점수를 골라 주세요.';$('msg').style.color='var(--clay)';return}
+  const l=cleanL({s:score,at:$('at').value,m:mood,k:kind,n:$('note').value,f:$('feel').value});
+  if(!e)e=mem[k]={t:[],L:[]};
+  if(editIdx!==null&&e.L[editIdx])e.L[editIdx]=l;else e.L.push(l);
+  if(l.k)e.L.forEach(x=>{if(x!==l&&x.k===l.k)delete x.k});
+  setF(e);sortL(e.L);recompute(e);
+  const ok=store(),n=e.L.length,was=editIdx!==null;
+  $('msg').style.color=ok?'var(--teal)':'var(--clay)';
+  $('msg').textContent=!ok?'이 브라우저에서는 저장이 막혀 있어요. 화면을 닫으면 기록이 사라질 수 있어요.'
+    :`${parse(k).getMonth()+1}월 ${parse(k).getDate()}일${l.at?' '+l.at:''} 기록을 ${was?'고쳤어요':'저장했어요'}.`+(!was&&n>1?` 이날 ${n}번째 기록이에요.`:!was?' 생각날 때 또 남겨도 좋아요.':'');
+  fresh(k);paint();render();
+});
+$('daylog').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const k=$('date').value,e=mem[k];if(!e)return;
+  if(b.dataset.edit!==undefined){editLog(+b.dataset.edit);return}
+  if(b.dataset.ldel!==undefined){
+    if(b.dataset.confirm!=='1'){b.dataset.confirm='1';b.textContent='정말 삭제';setTimeout(()=>{b.dataset.confirm='';b.textContent='삭제'},3000);return}
+    e.L.splice(+b.dataset.ldel,1);if(!e.L.length)delete mem[k];else recompute(e);store();fresh(k);paint();render()}});
+$('book').addEventListener('click',e=>{const g=e.target.closest('[data-goto]');
+  if(g){const k=g.dataset.goto;$('date').value=k;pick(k);const d=parse(k);calY=d.getFullYear();calM=d.getMonth();drawCal();window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});return}
+  const b=e.target.closest('.del');if(!b)return;
+  if(b.dataset.confirm!=='1'){b.dataset.confirm='1';b.textContent='정말 지울까요?';setTimeout(()=>{b.dataset.confirm='';b.textContent='지우기'},3000);return}
+  delete mem[b.dataset.k];if(STKS[b.dataset.k]){delete STKS[b.dataset.k];saveStk()}store();render();if(b.dataset.k===$('date').value)pick(b.dataset.k)});
+const EP=Date.UTC(2020,0,1)/864e5;
+const dnum=k=>{const [y,m,d]=k.split('-').map(Number);return Date.UTC(y,m-1,d)/864e5-EP};
+const dkey=n=>{const t=new Date((n+EP)*864e5);return t.getUTCFullYear()+'-'+pad(t.getUTCMonth()+1)+'-'+pad(t.getUTCDate())};
+const mIdx=m=>m&&MOODS.some(x=>x.k===m)?MALL.indexOf(m)+1:0;
+function packRaw(withMemo,only){let prev=0;return '2:'+(only||Object.keys(mem)).slice().sort().map(k=>{const e=mem[k],n=dnum(k);const dl=(n-prev).toString(36);prev=n;
+  const tm=(e.t||[]).reduce((a,t)=>{const i=TAGS.indexOf(t);return i<0?a:a|(1<<i)},0);
+  const hm=(e.h||[]).reduce((a,t)=>{const i=TAGS.indexOf(t);return i<0?a:a|(1<<i)},0);
+  const cl=x=>x.replace(/[|~^;]/g,'/');
+  const logs=(e.L||[]).map(l=>(l.at?tmin(l.at).toString(36).padStart(3,'0'):'-')+l.s.toString(11)+mIdx(l.m)+(l.k||'')+(withMemo&&l.n?'~'+cl(l.n):'')+(withMemo&&l.f?'^'+cl(l.f):''));
+  const cu=(e.t||[]).filter(t=>!TAGS.includes(t)).map(t=>'!+'+cleanTag(t)).concat((e.h||[]).filter(t=>!TAGS.includes(t)).map(t=>'!-'+cleanTag(t))).join('');
+  return dl+'.'+e.s.toString(11)+mIdx(e.m)+(tm?tm.toString(36):'')+(hm?','+hm.toString(36):'')+cu+logs.map(x=>';'+x).join('')}).join('|')}
+function memoOf(rest){const fi=rest.indexOf('^'),body=fi<0?rest:rest.slice(0,fi),f=fi<0?'':rest.slice(fi+1);return{n:body[0]==='~'?body.slice(1):'',f}}
+function unpackRaw(str){if(str.startsWith('2:'))return unpack2(str.slice(2));return unpack1(str)}
+function unpack2(str){const out={};let prev=0;for(const part of str.split('|')){if(!part)continue;
+  const seg=part.split(';'),bi=seg[0].indexOf('!'),head=bi<0?seg[0]:seg[0].slice(0,bi),cust=bi<0?[]:seg[0].slice(bi+1).split('!').filter(Boolean);const [dl,r]=head.split('.');const n=prev+parseInt(dl,36);prev=n;
+  const [rm,rh]=r.split(',');const sc=parseInt(rm[0],11),tm=rm.length>2?parseInt(rm.slice(2),36):0,hm=rh?parseInt(rh,36):0;
+  if(!(sc>=0&&sc<=10)||isNaN(n))throw new Error('bad');
+  const L=seg.slice(1).map(x=>{let p=0,at;if(x[0]==='-'){p=1}else{const t=parseInt(x.slice(0,3),36);at=pad(Math.floor(t/60))+':'+pad(t%60);p=3}
+    const s=parseInt(x[p],11),mi=parseInt(x[p+1],10);let rest=x.slice(p+2),k;if(rest[0]==='w'||rest[0]==='b'){k=rest[0];rest=rest.slice(1)}
+    const mm=memoOf(rest);return{s,at,m:MALL[mi-1],k,n:mm.n,f:mm.f}}).filter(l=>l.s>=0&&l.s<=10);
+  out[dkey(n)]={s:sc,t:TAGS.filter((t,i)=>tm&(1<<i)).concat(cust.filter(x=>x[0]==='+').map(x=>x.slice(1))),h:TAGS.filter((t,i)=>hm&(1<<i)).concat(cust.filter(x=>x[0]==='-').map(x=>x.slice(1))),L:L.length?L:[{s:sc}]}}return out}
+function unpack1(str){const out={};let prev=0;for(const part of str.split('|')){if(!part)continue;
+  const fi=part.indexOf('^'),body=fi<0?part:part.slice(0,fi),feel=fi<0?'':part.slice(fi+1);
+  const ti=body.indexOf('~'),head=ti<0?body:body.slice(0,ti),memo=ti<0?'':body.slice(ti+1);
+  const [dl,r]=head.split('.');const n=prev+parseInt(dl,36);prev=n;
+  const [rm,rh]=r.split(',');const sc=parseInt(rm[0],11),mi=parseInt(rm[1],10),tm=rm.length>2?parseInt(rm.slice(2),36):0,hm=rh?parseInt(rh,36):0;
+  if(!(sc>=0&&sc<=10)||isNaN(n))throw new Error('bad');
+  out[dkey(n)]={s:sc,t:TAGS.filter((t,i)=>tm&(1<<i)),h:TAGS.filter((t,i)=>hm&(1<<i)),n:memo.slice(0,200),f:feel.slice(0,200),m:(MALL[mi-1]==='tired'?'sad':MOODS.some(x=>x.k===MALL[mi-1])?MALL[mi-1]:undefined)}}return out}
+const b64u=b=>{let s='';b.forEach(x=>s+=String.fromCharCode(x));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const ub64u=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');const bin=atob(s+'==='.slice((s.length+3)%4));return Uint8Array.from(bin,c=>c.charCodeAt(0))};
+async function zip(str,dir){if(!('CompressionStream' in window))return null;const st=new Blob([str]).stream().pipeThrough(dir==='d'?new DecompressionStream('deflate-raw'):new CompressionStream('deflate-raw'));return new Uint8Array(await new Response(st).arrayBuffer())}
+async function makeCode(withMemo){const raw=packRaw(withMemo),u8=new TextEncoder().encode(raw);let best='P'+b64u(u8);
+  try{const z=await zip(u8);if(z){const c='Z'+b64u(z);if(c.length<best.length)best=c}}catch(e){}return best}
+async function readCode(code){code=code.replace(/\s+/g,'');
+  if(code[0]==='Z'){const st=new Blob([ub64u(code.slice(1))]).stream().pipeThrough(new DecompressionStream('deflate-raw'));return unpackRaw(new TextDecoder().decode(await new Response(st).arrayBuffer()))}
+  if(code[0]==='P')return unpackRaw(new TextDecoder().decode(ub64u(code.slice(1))));
+  return JSON.parse(decodeURIComponent(escape(atob(code))))}
+$('copy').addEventListener('click',async()=>{
+  if(!Object.keys(mem).length){$('bmsg').textContent='아직 백업할 기록이 없어요.';return}
+  const code=await makeCode($('withmemo').checked);
+  try{await navigator.clipboard.writeText(code);$('bmsg').textContent=`백업 코드(${code.length}자)를 복사했어요. 카톡 '나와의 채팅'에 붙여넣어 보관해 주세요.`}
+  catch(e){$('restore').value=code;$('restore').select();$('bmsg').textContent=`자동 복사가 막혀 있어요. 아래 칸의 코드(${code.length}자)를 길게 눌러 복사해 주세요.`}
+});
+$('load').addEventListener('click',async()=>{
+  try{const d=await readCode($('restore').value.trim());
+    let n=0;for(const k in d){const x=d[k];if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&x&&Number.isInteger(x.s)&&x.s>=0&&x.s<=10){const old=mem[k];
+      const L=(Array.isArray(x.L)&&x.L.length?x.L:[{s:x.s,m:x.m,n:x.n,f:x.f}]).filter(l=>l&&Number.isInteger(l.s)&&l.s>=0&&l.s<=10).map(cleanL);
+      if(old&&old.L)L.forEach(l=>{const o=old.L.find(y=>(y.at||'')===(l.at||'')&&y.s===l.s);if(o){if(!l.n&&o.n)l.n=o.n;if(!l.f&&o.f)l.f=o.f;if(!l.m&&o.m)l.m=o.m}});
+      mem[k]={t:Array.isArray(x.t)?x.t:[],h:Array.isArray(x.h)?x.h:[],L:L.length?L:[{s:x.s}]};n++}}
+    normAll();
+    store();render();pick($('date').value);$('bmsg').textContent=`${n}개 기록을 불러왔어요.`;$('restore').value='';
+  }catch(e){$('bmsg').textContent='백업 코드를 읽지 못했어요. 코드 전체를 빠짐없이 붙여넣었는지 확인해 주세요.'}
+});
+try{if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)$('a2hs').hidden=true}catch(e){}
+load();
+$('date').value=ymd(new Date());$('date').max=ymd(new Date());
+pick($('date').value);render();
+}
+</script>
+</body>
+</html>
